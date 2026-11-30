@@ -1,0 +1,13 @@
+{
+  "keycloak": {
+    "url": "https://login.group-14-m7011e-ltu.se",
+    "realm": "chat",
+    "clientId": "viluchat-frontend"
+  },
+  "api": {
+    "users": "https://users.group-14-m7011e-ltu.se/api",
+    "messages": "https://messages.group-14-m7011e-ltu.se/api"
+  },
+  "wsUrl": "",
+  "vapidPublicKey": ""
+}

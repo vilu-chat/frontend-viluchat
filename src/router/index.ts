@@ -1,9 +1,23 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import AppLayout from '@/layouts/AppLayout.vue'
+import { isLoggedIn } from '@/lib/auth'
+
+declare module 'vue-router' {
+  interface RouteMeta {
+    /** Reachable without being logged in. */
+    public?: boolean
+  }
+}
 
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
+    {
+      path: '/login',
+      name: 'login',
+      component: () => import('@/views/LoginView.vue'),
+      meta: { public: true },
+    },
     {
       path: '/',
       component: AppLayout,
@@ -19,10 +33,32 @@ export const router = createRouter({
           },
           props: { default: true },
         },
-        { path: 'friends', name: 'friends', component: () => import('@/views/FriendsView.vue') },
-        { path: 'groups', name: 'groups', component: () => import('@/views/GroupsView.vue') },
+        {
+          path: 'friends',
+          name: 'friends',
+          components: {
+            default: () => import('@/views/FriendsView.vue'),
+            sidebar: () => import('@/components/friends/FriendList.vue'),
+          },
+        },
+        {
+          path: 'groups',
+          name: 'groups',
+          components: {
+            default: () => import('@/views/GroupsView.vue'),
+            sidebar: () => import('@/components/groups/GroupList.vue'),
+          },
+        },
         { path: 'alerts', name: 'alerts', component: () => import('@/views/AlertsView.vue') },
       ],
     },
   ],
+})
+
+router.beforeEach((to) => {
+  // Switching users goes through logout(), which reloads the page and clears all cached data.
+  if (to.name === 'login' && isLoggedIn()) return { name: 'chats' }
+  if (!to.meta.public && !isLoggedIn()) {
+    return { name: 'login', query: to.fullPath === '/' ? {} : { redirect: to.fullPath } }
+  }
 })

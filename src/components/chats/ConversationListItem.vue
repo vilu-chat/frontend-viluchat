@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { Conversation } from '@/types/chat'
+import type { ConversationListItem } from '@/types/chat'
 import { formatChatTime } from '@/utils/formatChatTime'
 import GroupAvatar from '@/components/shared/GroupAvatar.vue'
 import UserAvatar from '@/components/shared/UserAvatar.vue'
 
-const props = defineProps<{ conversation: Conversation }>()
+const props = defineProps<{ conversation: ConversationListItem }>()
 
 const preview = computed(() => {
   const { lastMessage, type } = props.conversation
+  if (!lastMessage) return 'No messages yet'
   if (lastMessage.fromMe) return `You: ${lastMessage.text}`
   if (type === 'group') return `${lastMessage.senderName.split(' ')[0]}: ${lastMessage.text}`
   return lastMessage.text
@@ -25,16 +26,21 @@ const preview = computed(() => {
       :href="href"
       :aria-current="isExactActive ? 'page' : undefined"
       class="flex items-center gap-3 rounded-lg px-2 py-2 transition-colors"
-      :class="isExactActive ? 'bg-primary text-primary-content' : 'hover:bg-base-content/5'"
+      :class="isExactActive ? 'bg-primary text-primary-content [--avatar-ring:var(--color-primary)]' : 'hover:bg-hover-subtle'"
       @click="navigate"
     >
-      <GroupAvatar v-if="conversation.type === 'group'" :members="conversation.members" />
+      <GroupAvatar
+        v-if="conversation.type === 'group'"
+        :other-members="conversation.members"
+        :other-member-count="conversation.memberCount - 1"
+      />
       <UserAvatar v-else :name="conversation.name" :online="conversation.members[0]?.online" />
 
       <div class="min-w-0 flex-1">
         <div class="flex items-baseline gap-2">
           <span class="flex-1 truncate font-semibold">{{ conversation.name }}</span>
           <time
+            v-if="conversation.lastMessage"
             :datetime="conversation.lastMessage.sentAt"
             class="shrink-0 text-xs"
             :class="isExactActive ? 'text-primary-content/80' : 'text-base-content/60'"
