@@ -69,8 +69,7 @@ export interface RequestOptions {
   signal?: AbortSignal
 }
 
-function buildUrl(path: string, query?: Query): string {
-  const base = getConfig().apiBaseUrl.replace(/\/+$/, '')
+function buildUrl(base: string, path: string, query?: Query): string {
   const url = `${base}${path.startsWith('/') ? path : `/${path}`}`
   if (!query) return url
 
@@ -95,14 +94,20 @@ async function parseErrorBody(res: Response): Promise<ApiErrorBody | undefined> 
   }
 }
 
-async function sendRequest(method: HttpMethod, path: string, options: RequestOptions, token: string | null) {
+async function sendRequest(
+  baseUrl: string,
+  method: HttpMethod,
+  path: string,
+  options: RequestOptions,
+  token: string | null,
+) {
   const { query, body, signal } = options
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   if (token) headers.Authorization = `Bearer ${token}`
 
   try {
-    return await fetch(buildUrl(path, query), {
+    return await fetch(buildUrl(baseUrl, path, query), {
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -114,13 +119,13 @@ async function sendRequest(method: HttpMethod, path: string, options: RequestOpt
   }
 }
 
-export async function request<T>(method: HttpMethod, path: string, options: RequestOptions = {}): Promise<T> {
-  let res = await sendRequest(method, path, options, tokenProvider ? await tokenProvider() : null)
+async function request<T>(baseUrl: string, method: HttpMethod, path: string, options: RequestOptions): Promise<T> {
+  let res = await sendRequest(baseUrl, method, path, options, tokenProvider ? await tokenProvider() : null)
 
   // Expired or revoked token: get a fresh one and retry once.
   if (res.status === 401 && tokenRefresher) {
     const fresh = await tokenRefresher()
-    if (fresh) res = await sendRequest(method, path, options, fresh)
+    if (fresh) res = await sendRequest(baseUrl, method, path, options, fresh)
   }
 
   if (!res.ok) {
@@ -139,13 +144,21 @@ export async function request<T>(method: HttpMethod, path: string, options: Requ
   return (text ? JSON.parse(text) : undefined) as T
 }
 
-export const http = {
-  get: <T>(path: string, options?: Omit<RequestOptions, 'body'>) => request<T>('GET', path, options),
-  post: <T>(path: string, body?: unknown, options?: Omit<RequestOptions, 'body'>) =>
-    request<T>('POST', path, { ...options, body }),
-  put: <T>(path: string, body?: unknown, options?: Omit<RequestOptions, 'body'>) =>
-    request<T>('PUT', path, { ...options, body }),
-  patch: <T>(path: string, body?: unknown, options?: Omit<RequestOptions, 'body'>) =>
-    request<T>('PATCH', path, { ...options, body }),
-  delete: <T = void>(path: string, options?: Omit<RequestOptions, 'body'>) => request<T>('DELETE', path, options),
+export function createHttpClient(getBaseUrl: () => string) {
+  const send = <T>(method: HttpMethod, path: string, options: RequestOptions = {}) =>
+    request<T>(getBaseUrl(), method, path, options)
+
+  return {
+    get: <T>(path: string, options?: Omit<RequestOptions, 'body'>) => send<T>('GET', path, options),
+    post: <T>(path: string, body?: unknown, options?: Omit<RequestOptions, 'body'>) =>
+      send<T>('POST', path, { ...options, body }),
+    put: <T>(path: string, body?: unknown, options?: Omit<RequestOptions, 'body'>) =>
+      send<T>('PUT', path, { ...options, body }),
+    patch: <T>(path: string, body?: unknown, options?: Omit<RequestOptions, 'body'>) =>
+      send<T>('PATCH', path, { ...options, body }),
+    delete: <T = void>(path: string, options?: Omit<RequestOptions, 'body'>) => send<T>('DELETE', path, options),
+  }
 }
+
+export const usersApi = createHttpClient(() => getConfig().api.users)
+export const messagesApi = createHttpClient(() => getConfig().api.messages)
