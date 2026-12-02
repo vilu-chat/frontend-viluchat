@@ -77,10 +77,10 @@ export function promoteToAdmin(conversationId: string, userId: string, signal?: 
   )
 }
 
-/** 409 for the last admin while others remain; the last member leaving deletes the group. */
-export function leaveConversation(conversationId: string, currentUserId: string, signal?: AbortSignal) {
+/** Yourself: leave (409 for the last admin while others remain; the last member leaving deletes the group). Someone else: admins only, plain members only. */
+export function removeMember(conversationId: string, userId: string, signal?: AbortSignal) {
   return messagesApi.delete(
-    `/v1/conversations/${encodePathSegment(conversationId)}/members/${encodePathSegment(currentUserId)}`,
+    `/v1/conversations/${encodePathSegment(conversationId)}/members/${encodePathSegment(userId)}`,
     { signal },
   )
 }

@@ -11,7 +11,7 @@ defineProps<{
   busy: boolean
 }>()
 
-const emit = defineEmits<{ message: []; promote: [] }>()
+const emit = defineEmits<{ message: []; promote: []; kick: [] }>()
 
 function closeMenuThen(action: () => void) {
   ;(document.activeElement as HTMLElement | null)?.blur()
@@ -60,7 +60,7 @@ const menuItem =
           </button>
         </li>
         <li v-if="canKick">
-          <button type="button" :class="[menuItem, 'text-error']" disabled title="Coming soon">
+          <button type="button" :class="[menuItem, 'text-error']" :disabled="busy" @click="closeMenuThen(() => emit('kick'))">
             <UserMinus class="size-4" aria-hidden="true" /> Remove from group
           </button>
         </li>

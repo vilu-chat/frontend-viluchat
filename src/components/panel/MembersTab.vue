@@ -24,7 +24,7 @@ const currentUserIsAdmin = computed(() => conversationStore.currentUserRoleIn(pr
 const whyCannotLeave = computed(() => conversationStore.whyCurrentUserCannotLeave(props.conversationId))
 const currentUserIsLastMember = computed(() => members.value.length === 1)
 
-type PendingAction = { kind: 'leave' } | { kind: 'promote'; member: MemberListEntry }
+type PendingAction = { kind: 'leave' } | { kind: 'promote'; member: MemberListEntry } | { kind: 'kick'; member: MemberListEntry }
 
 const pendingAction = ref<PendingAction | null>(null)
 const busy = ref(false)
@@ -40,6 +40,14 @@ const dialogText = computed(() => {
       danger: false,
     }
   }
+  if (action?.kind === 'kick') {
+    return {
+      title: `Remove ${action.member.name}?`,
+      message: `${action.member.name} will lose access to this group and its messages.`,
+      confirmLabel: 'Remove',
+      danger: true,
+    }
+  }
   return {
     title: 'Leave group?',
     message: currentUserIsLastMember.value
@@ -53,6 +61,11 @@ const dialogText = computed(() => {
 function askToPromote(member: MemberListEntry) {
   actionError.value = null
   pendingAction.value = { kind: 'promote', member }
+}
+
+function askToKick(member: MemberListEntry) {
+  actionError.value = null
+  pendingAction.value = { kind: 'kick', member }
 }
 
 function askToLeave() {
@@ -84,6 +97,9 @@ async function confirmPendingAction() {
   try {
     if (action.kind === 'promote') {
       await conversationStore.promoteToAdmin(props.conversationId, action.member.id)
+      pendingAction.value = null
+    } else if (action.kind === 'kick') {
+      await conversationStore.kickMember(props.conversationId, action.member.id)
       pendingAction.value = null
     } else {
       await conversationStore.leaveGroup(props.conversationId)
@@ -119,6 +135,7 @@ async function confirmPendingAction() {
           :busy="busy"
           @message="messageMember(member.id)"
           @promote="askToPromote(member)"
+          @kick="askToKick(member)"
         />
       </li>
     </ul>

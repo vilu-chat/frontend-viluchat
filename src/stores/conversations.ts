@@ -221,9 +221,25 @@ export const useConversationStore = defineStore('conversations', () => {
     }
   }
 
+  async function kickMember(conversationId: string, userId: string): Promise<void> {
+    try {
+      await messageApi.removeMember(conversationId, userId)
+    } catch (e) {
+      await refreshMembersAfterConflict(conversationId, e)
+      throw ApiError.from(e)
+    }
+    const detail = detailsById.value[conversationId]
+    if (detail) detail.members = detail.members.filter((member) => member.user_id !== userId)
+    const summary = summariesById.value[conversationId]
+    if (summary) {
+      summary.member_count = Math.max(summary.member_count - 1, 1)
+      summary.member_preview_ids = summary.member_preview_ids.filter((id) => id !== userId)
+    }
+  }
+
   async function leaveGroup(conversationId: string): Promise<void> {
     try {
-      await messageApi.leaveConversation(conversationId, users.currentUser!.id)
+      await messageApi.removeMember(conversationId, users.currentUser!.id)
     } catch (e) {
       await refreshMembersAfterConflict(conversationId, e)
       throw ApiError.from(e)
@@ -303,6 +319,7 @@ export const useConversationStore = defineStore('conversations', () => {
     currentUserRoleIn,
     whyCurrentUserCannotLeave,
     promoteToAdmin,
+    kickMember,
     leaveGroup,
     openDirect,
     createGroup,

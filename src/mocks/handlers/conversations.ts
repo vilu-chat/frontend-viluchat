@@ -242,8 +242,17 @@ const singleConversationHandlers = [
     withLoggedInCaller<MemberParams>(({ params: { conversationId, userId }, callerId }) => {
       const conversation = findConversationOfMember(conversationId, callerId)
       if (!conversation) return notFound('Conversation')
-      if (userId !== callerId) return forbidden('You can only remove yourself from a conversation.')
       if (conversation.type !== 'group') return badRequest('Only group conversations have admins and can be left.')
+
+      if (userId !== callerId) {
+        if (findMember(conversation, callerId)!.role !== 'admin') return forbidden('Only a group admin can remove members.')
+        const kicked = findMember(conversation, userId)
+        if (!kicked) return notFound('Member')
+        if (kicked.role === 'admin') return forbidden('Admins cannot be removed.')
+        conversation.members = conversation.members.filter((member) => member.user_id !== userId)
+        saveDb()
+        return noContent()
+      }
 
       const others = conversation.members.filter((member) => member.user_id !== callerId)
       const isOnlyAdmin = findMember(conversation, callerId)!.role === 'admin' && !others.some((member) => member.role === 'admin')
