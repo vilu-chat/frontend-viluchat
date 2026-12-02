@@ -1,19 +1,25 @@
 <script setup lang="ts">
-import { Crown, MessageCircle, ShieldPlus } from '@lucide/vue'
+import { BellOff, Crown, EllipsisVertical, MessageCircle, ShieldPlus, UserMinus } from '@lucide/vue'
 import UserAvatar from '@/components/shared/UserAvatar.vue'
 import type { MemberListEntry } from '@/types/chat'
 
 defineProps<{
   member: MemberListEntry
-  canMessage: boolean
+  hasMenu: boolean
   canPromote: boolean
+  canKick: boolean
   busy: boolean
 }>()
 
 const emit = defineEmits<{ message: []; promote: [] }>()
 
-const iconButton =
-  'flex size-8 shrink-0 items-center justify-center rounded-full text-primary hover:bg-hover disabled:opacity-40'
+function closeMenuThen(action: () => void) {
+  ;(document.activeElement as HTMLElement | null)?.blur()
+  action()
+}
+
+const menuItem =
+  'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-hover disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent'
 </script>
 
 <template>
@@ -26,27 +32,39 @@ const iconButton =
       </span>
       <span class="block truncate text-sm text-base-content/50">{{ member.role === 'admin' ? 'Admin' : 'Member' }}</span>
     </span>
-    <button
-      v-if="canPromote"
-      type="button"
-      :class="iconButton"
-      :disabled="busy"
-      :aria-label="`Make ${member.name} admin`"
-      title="Make admin"
-      @click="emit('promote')"
-    >
-      <ShieldPlus class="size-4" aria-hidden="true" />
-    </button>
-    <button
-      v-if="canMessage"
-      type="button"
-      :class="iconButton"
-      :disabled="busy"
-      :aria-label="`Message ${member.name}`"
-      title="Message"
-      @click="emit('message')"
-    >
-      <MessageCircle class="size-4" aria-hidden="true" />
-    </button>
+
+    <div v-if="hasMenu" class="dropdown dropdown-end">
+      <button
+        type="button"
+        tabindex="0"
+        class="flex size-8 items-center justify-center rounded-md text-base-content/60 transition-colors hover:bg-hover hover:text-base-content"
+        :aria-label="`Options for ${member.name}`"
+        title="Options"
+      >
+        <EllipsisVertical class="size-4" aria-hidden="true" />
+      </button>
+      <ul tabindex="0" class="dropdown-content z-10 mt-1 w-52 rounded-lg border border-border bg-sidebar p-1 shadow-lg">
+        <li>
+          <button type="button" :class="menuItem" :disabled="busy" @click="closeMenuThen(() => emit('message'))">
+            <MessageCircle class="size-4" aria-hidden="true" /> Message
+          </button>
+        </li>
+        <li v-if="canPromote">
+          <button type="button" :class="menuItem" :disabled="busy" @click="closeMenuThen(() => emit('promote'))">
+            <ShieldPlus class="size-4" aria-hidden="true" /> Make admin
+          </button>
+        </li>
+        <li>
+          <button type="button" :class="menuItem" disabled title="Coming soon">
+            <BellOff class="size-4" aria-hidden="true" /> Mute
+          </button>
+        </li>
+        <li v-if="canKick">
+          <button type="button" :class="[menuItem, 'text-error']" disabled title="Coming soon">
+            <UserMinus class="size-4" aria-hidden="true" /> Remove from group
+          </button>
+        </li>
+      </ul>
+    </div>
   </div>
 </template>

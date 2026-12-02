@@ -113,8 +113,9 @@ async function confirmPendingAction() {
       <li v-for="member in members" :key="member.id">
         <MemberRow
           :member="member"
-          :can-message="isGroup && !member.isCurrentUser"
-          :can-promote="isGroup && currentUserIsAdmin && member.role === 'member'"
+          :has-menu="isGroup && !member.isCurrentUser"
+          :can-promote="currentUserIsAdmin && member.role === 'member'"
+          :can-kick="currentUserIsAdmin && member.role === 'member'"
           :busy="busy"
           @message="messageMember(member.id)"
           @promote="askToPromote(member)"
