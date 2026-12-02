@@ -26,6 +26,7 @@ export interface MockConversation {
   title: string | null
   created_by: string
   created_at: string
+  deleted_at?: string
   members: MockMember[]
 }
 

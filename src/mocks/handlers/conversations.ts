@@ -5,6 +5,8 @@ import type {
   ConversationSummary,
   DirectCreate,
   GroupCreate,
+  Member,
+  MemberRoleUpdate,
   Message,
   MessageCreate,
   MessagePage,
@@ -13,7 +15,7 @@ import type {
 } from '@/types/api'
 import { db, findActiveUser, saveDb } from '@/mocks/db'
 import type { MockConversation, MockMember } from '@/mocks/seed'
-import { forbidden, notFound, paginateByOffset, validationError } from '@/mocks/handlers/responses'
+import { badRequest, conflict, forbidden, noContent, notFound, paginateByOffset, validationError } from '@/mocks/handlers/responses'
 import { withLoggedInCaller } from '@/mocks/handlers/withLoggedInCaller'
 
 const CONVERSATIONS_URL = '*/api/v1/conversations'
@@ -24,6 +26,7 @@ const MEMBER_PREVIEW_COUNT = 4
 const DEFAULT_PAGE_SIZE = 50
 
 type ConversationParams = { conversationId: string }
+type MemberParams = ConversationParams & { userId: string }
 
 const messagesInOrder = (conversationId: string) =>
   db.messages.filter((message) => message.conversation_id === conversationId).sort((a, b) => a.seq - b.seq)
@@ -35,7 +38,7 @@ const findMember = (conversation: MockConversation, userId: string) =>
   conversation.members.find((member) => member.user_id === userId)
 
 const findConversationOfMember = (conversationId: string, userId: string) => {
-  const conversation = db.conversations.find(({ id }) => id === conversationId)
+  const conversation = db.conversations.find(({ id, deleted_at }) => id === conversationId && !deleted_at)
   return conversation && findMember(conversation, userId) ? conversation : undefined
 }
 
@@ -101,7 +104,7 @@ const conversationListHandlers = [
     withLoggedInCaller(({ request, callerId }) => {
       const query = new URL(request.url).searchParams
       const callersConversationsNewestFirst = db.conversations
-        .filter((conversation) => findMember(conversation, callerId))
+        .filter((conversation) => !conversation.deleted_at && findMember(conversation, callerId))
         .map((conversation) => toSummarySeenBy(callerId, conversation))
         .sort((newer, older) => older.updated_at.localeCompare(newer.updated_at))
       const pageSize = Number(query.get('limit') ?? DEFAULT_PAGE_SIZE)
@@ -212,6 +215,44 @@ const singleConversationHandlers = [
       findMember(conversation, callerId)!.last_read_seq = message.seq
       saveDb()
       return HttpResponse.json(message, { status: 201 })
+    }),
+  ),
+
+  http.patch(
+    `${CONVERSATIONS_URL}/:conversationId/members/:userId`,
+    withLoggedInCaller<MemberParams>(async ({ params: { conversationId, userId }, request, callerId }) => {
+      const conversation = findConversationOfMember(conversationId, callerId)
+      if (!conversation) return notFound('Conversation')
+      const { role } = (await request.json()) as MemberRoleUpdate
+      if (role !== 'admin') return validationError('role', 'Must be one of: admin.')
+      if (conversation.type !== 'group') return badRequest('Only group conversations have admins and can be left.')
+      if (findMember(conversation, callerId)!.role !== 'admin') return forbidden('Only a group admin can promote members.')
+
+      const promoted = findMember(conversation, userId)
+      if (!promoted) return notFound('Member')
+      promoted.role = 'admin'
+      saveDb()
+      const { user_id, role: newRole, joined_at } = promoted
+      return HttpResponse.json<Member>({ user_id, role: newRole, joined_at })
+    }),
+  ),
+
+  http.delete(
+    `${CONVERSATIONS_URL}/:conversationId/members/:userId`,
+    withLoggedInCaller<MemberParams>(({ params: { conversationId, userId }, callerId }) => {
+      const conversation = findConversationOfMember(conversationId, callerId)
+      if (!conversation) return notFound('Conversation')
+      if (userId !== callerId) return forbidden('You can only remove yourself from a conversation.')
+      if (conversation.type !== 'group') return badRequest('Only group conversations have admins and can be left.')
+
+      const others = conversation.members.filter((member) => member.user_id !== callerId)
+      const isOnlyAdmin = findMember(conversation, callerId)!.role === 'admin' && !others.some((member) => member.role === 'admin')
+      if (isOnlyAdmin && others.length) return conflict('Promote another member to admin before you leave the group.')
+
+      conversation.members = others
+      if (!others.length) conversation.deleted_at = new Date().toISOString()
+      saveDb()
+      return noContent()
     }),
   ),
 

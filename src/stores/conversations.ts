@@ -2,8 +2,8 @@ import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import * as messageApi from '@/services/messageService'
 import { useUserStore } from '@/stores/users'
-import type { Conversation as ApiConversation, ConversationSummary, Message } from '@/types/api'
-import type { ConversationMember, ConversationListItem } from '@/types/chat'
+import type { Conversation as ApiConversation, ConversationSummary, MemberRole, Message } from '@/types/api'
+import type { ConversationMember, ConversationListItem, MemberListEntry } from '@/types/chat'
 import { ApiError } from '@/utils/http'
 
 const PAGE_SIZE = 30
@@ -169,6 +169,70 @@ export const useConversationStore = defineStore('conversations', () => {
   }
 
   // ---------------------------------------------------------------------------
+  // Members
+  // ---------------------------------------------------------------------------
+
+  function memberListOf(conversationId: string): MemberListEntry[] | undefined {
+    const detail = detailsById.value[conversationId]
+    if (!detail) return undefined
+    const currentUserId = users.currentUser?.id
+    return detail.members
+      .map((member) => ({
+        id: member.user_id,
+        name: users.displayName(member.user_id),
+        role: member.role,
+        isCurrentUser: member.user_id === currentUserId,
+      }))
+      .sort(
+        (a, b) =>
+          Number(b.role === 'admin') - Number(a.role === 'admin') ||
+          Number(b.isCurrentUser) - Number(a.isCurrentUser) ||
+          a.name.localeCompare(b.name),
+      )
+  }
+
+  function currentUserRoleIn(conversationId: string): MemberRole | undefined {
+    return detailsById.value[conversationId]?.members.find((member) => member.user_id === users.currentUser?.id)?.role
+  }
+
+  function whyCurrentUserCannotLeave(conversationId: string): string | null {
+    const members = detailsById.value[conversationId]?.members ?? []
+    const others = members.filter((member) => member.user_id !== users.currentUser?.id)
+    const isOnlyAdmin = currentUserRoleIn(conversationId) === 'admin' && !others.some((member) => member.role === 'admin')
+    return isOnlyAdmin && others.length ? 'Make another member admin before you leave.' : null
+  }
+
+  /** Someone else changed roles or membership meanwhile, so show the real state. */
+  async function refreshMembersAfterConflict(conversationId: string, error: unknown): Promise<void> {
+    const { status } = ApiError.from(error)
+    if (status === 403 || status === 404 || status === 409) {
+      await fetchConversationWithMembers(conversationId).catch(() => {})
+    }
+  }
+
+  async function promoteToAdmin(conversationId: string, userId: string): Promise<void> {
+    try {
+      const promoted = await messageApi.promoteToAdmin(conversationId, userId)
+      const stored = detailsById.value[conversationId]?.members.find((member) => member.user_id === userId)
+      if (stored) stored.role = promoted.role
+    } catch (e) {
+      await refreshMembersAfterConflict(conversationId, e)
+      throw ApiError.from(e)
+    }
+  }
+
+  async function leaveGroup(conversationId: string): Promise<void> {
+    try {
+      await messageApi.leaveConversation(conversationId, users.currentUser!.id)
+    } catch (e) {
+      await refreshMembersAfterConflict(conversationId, e)
+      throw ApiError.from(e)
+    }
+    delete summariesById.value[conversationId]
+    delete detailsById.value[conversationId]
+  }
+
+  // ---------------------------------------------------------------------------
   // Mutations
   // ---------------------------------------------------------------------------
 
@@ -235,6 +299,11 @@ export const useConversationStore = defineStore('conversations', () => {
     loadFirstPageIfNeeded,
     fetchNextPage,
     fetchConversationWithMembers,
+    memberListOf,
+    currentUserRoleIn,
+    whyCurrentUserCannotLeave,
+    promoteToAdmin,
+    leaveGroup,
     openDirect,
     createGroup,
     markAsRead,

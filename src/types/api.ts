@@ -128,10 +128,17 @@ export interface ConversationPage {
   next_cursor: string | null
 }
 
+export type MemberRole = 'admin' | 'member'
+
 export interface Member {
   user_id: string
-  role: string
+  role: MemberRole
   joined_at: string
+}
+
+/** `PATCH /api/v1/conversations/{id}/members/{user_id}`: only promotion exists. */
+export interface MemberRoleUpdate {
+  role: 'admin'
 }
 
 /** Full conversation from `GET /api/v1/conversations/{id}`. */

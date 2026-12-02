@@ -150,5 +150,10 @@ export const useMessageStore = defineStore('messages', () => {
     state.outgoing = state.outgoing.filter((outgoingMessage) => outgoingMessage.client_msg_id !== clientMsgId)
   }
 
-  return { stateByConversationId, drafts, setDraft, findState, getOrCreateState, loadLatest, loadOlder, loadMissedMessages, send, retry, discard }
+  function forget(conversationId: string): void {
+    delete stateByConversationId.value[conversationId]
+    delete drafts.value[conversationId]
+  }
+
+  return { stateByConversationId, drafts, setDraft, findState, getOrCreateState, loadLatest, loadOlder, loadMissedMessages, send, retry, discard, forget }
 })

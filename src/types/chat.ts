@@ -1,10 +1,17 @@
-import type { Message, MessageKind } from '@/types/api'
+import type { MemberRole, Message, MessageKind } from '@/types/api'
 import type { ApiError } from '@/utils/http'
 
 export interface ConversationMember {
   id: string
   name: string
   online?: boolean
+}
+
+export interface MemberListEntry {
+  id: string
+  name: string
+  role: MemberRole
+  isCurrentUser: boolean
 }
 
 export interface MessagePreview {

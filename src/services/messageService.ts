@@ -4,6 +4,8 @@ import type {
   ConversationPage,
   DirectCreate,
   GroupCreate,
+  Member,
+  MemberRoleUpdate,
   Message,
   MessageCreate,
   MessagePage,
@@ -62,6 +64,23 @@ export function markRead(conversationId: string, seq: number, signal?: AbortSign
   return messagesApi.put<ReadPosition>(
     `/v1/conversations/${encodePathSegment(conversationId)}/read`,
     { seq } satisfies ReadUpdate,
+    { signal },
+  )
+}
+
+/** Only admins may; the caller stays admin. */
+export function promoteToAdmin(conversationId: string, userId: string, signal?: AbortSignal) {
+  return messagesApi.patch<Member>(
+    `/v1/conversations/${encodePathSegment(conversationId)}/members/${encodePathSegment(userId)}`,
+    { role: 'admin' } satisfies MemberRoleUpdate,
+    { signal },
+  )
+}
+
+/** 409 for the last admin while others remain; the last member leaving deletes the group. */
+export function leaveConversation(conversationId: string, currentUserId: string, signal?: AbortSignal) {
+  return messagesApi.delete(
+    `/v1/conversations/${encodePathSegment(conversationId)}/members/${encodePathSegment(currentUserId)}`,
     { signal },
   )
 }

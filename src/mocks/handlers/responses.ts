@@ -7,6 +7,7 @@ export function errorResponse(status: number, statusName: string, message: strin
 
 export const notFound = (resourceName: string) => errorResponse(404, 'Not Found', `${resourceName} not found`)
 export const forbidden = (message: string) => errorResponse(403, 'Forbidden', message)
+export const conflict = (message: string) => errorResponse(409, 'Conflict', message)
 export const badRequest = (message: string) => errorResponse(400, 'Bad Request', message)
 export const unauthorized = () => errorResponse(401, 'Unauthorized', 'Missing or invalid token')
 export const accountDeleted = () => errorResponse(403, 'Forbidden', 'Account deleted', { error_code: 'account_deleted' })
