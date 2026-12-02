@@ -3,6 +3,8 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { ArrowDown } from '@lucide/vue'
 import { useMessageStore } from '@/stores/messages'
 import { useUserStore } from '@/stores/users'
+import type { MessageAttachmentView, OutgoingMessage } from '@/types/chat'
+import { viewOfConfirmedFile, viewOfUploadingFile } from '@/utils/attachmentView'
 import { formatDayDivider, localDayKey } from '@/utils/formatChatTime'
 import MessageItem from '@/components/chat/MessageItem.vue'
 
@@ -25,8 +27,10 @@ interface MessageRow {
   createdAt: string
   editedAt: string | null
   deletedAt: string | null
-  status?: 'pending' | 'failed'
+  status?: OutgoingMessage['status']
+  errorMessage?: string
   clientMsgId: string
+  attachments: MessageAttachmentView[]
   showHeader: boolean
 }
 type Row = MessageRow | { kind: 'day'; key: string; label: string } | { kind: 'unread'; key: string }
@@ -55,6 +59,7 @@ const rows = computed<Row[]>(() => {
       editedAt: m.edited_at,
       deletedAt: m.deleted_at,
       clientMsgId: m.client_msg_id,
+      attachments: m.attachments.map(viewOfConfirmedFile),
     })),
     ...state.outgoing.map((o) => ({
       kind: 'message' as const,
@@ -66,7 +71,9 @@ const rows = computed<Row[]>(() => {
       editedAt: null,
       deletedAt: null,
       status: o.status,
+      errorMessage: o.error?.message,
       clientMsgId: o.client_msg_id,
+      attachments: o.attachments.map(viewOfUploadingFile),
     })),
   ]
 
@@ -148,7 +155,9 @@ watch(rows, async (newRows, oldRows) => {
   const oldFirstKey = firstMessageKey(oldRows)
   const olderMessagesAdded = !!oldFirstKey && firstMessageKey(newRows) !== oldFirstKey
   const oldKeys = new Set(oldRows.map((r) => r.key))
-  const iJustSentOne = newRows.some((r) => r.kind === 'message' && r.status === 'pending' && !oldKeys.has(r.key))
+  const iJustSentOne = newRows.some(
+    (r) => r.kind === 'message' && (r.status === 'pending' || r.status === 'uploading') && !oldKeys.has(r.key),
+  )
 
   await nextTick()
   if (!initialScrollDone) {
@@ -208,13 +217,16 @@ function retryLoading() {
 
           <MessageItem
             v-else
+            :conversation-id="conversationId"
             :body="row.body"
+            :attachments="row.attachments"
             :sender-id="row.senderId"
             :created-at="row.createdAt"
             :edited-at="row.editedAt"
             :deleted-at="row.deletedAt"
             :show-header="row.showHeader"
             :status="row.status"
+            :error-message="row.errorMessage"
             @retry="messageStore.retry(conversationId, row.clientMsgId)"
             @discard="messageStore.discard(conversationId, row.clientMsgId)"
           />

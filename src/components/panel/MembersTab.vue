@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { LogOut } from '@lucide/vue'
 import { useConversationPanel } from '@/composables/useConversationPanel'
 import { useConversationStore } from '@/stores/conversations'
+import { useFileStore } from '@/stores/files'
 import { useMessageStore } from '@/stores/messages'
 import type { MemberListEntry } from '@/types/chat'
 import { ApiError } from '@/utils/http'
@@ -15,6 +16,7 @@ const props = defineProps<{ conversationId: string }>()
 const router = useRouter()
 const conversationStore = useConversationStore()
 const messageStore = useMessageStore()
+const fileStore = useFileStore()
 const panel = useConversationPanel()
 
 const conversation = computed(() => conversationStore.getById(props.conversationId))
@@ -104,6 +106,7 @@ async function confirmPendingAction() {
     } else {
       await conversationStore.leaveGroup(props.conversationId)
       messageStore.forget(props.conversationId)
+      fileStore.forget(props.conversationId)
       pendingAction.value = null
       panel.close()
       router.push({ name: 'chats' })

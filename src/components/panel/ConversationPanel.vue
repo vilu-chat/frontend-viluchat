@@ -3,15 +3,23 @@ import { computed, watch } from 'vue'
 import { X } from '@lucide/vue'
 import { useConversationPanel } from '@/composables/useConversationPanel'
 import { useConversationStore } from '@/stores/conversations'
-import FilesTabPlaceholder from '@/components/panel/FilesTabPlaceholder.vue'
+import { useMessageStore } from '@/stores/messages'
+import FilesTab from '@/components/panel/FilesTab.vue'
 import MembersTab from '@/components/panel/MembersTab.vue'
 
 const props = defineProps<{ id?: string }>()
 
 const conversationStore = useConversationStore()
+const messageStore = useMessageStore()
 const panel = useConversationPanel()
 
 const memberCount = computed(() => (props.id ? conversationStore.getById(props.id)?.memberCount : undefined))
+
+const fileCount = computed(() =>
+  props.id
+    ? (messageStore.findState(props.id)?.messages ?? []).reduce((count, message) => count + message.attachments.length, 0)
+    : 0,
+)
 
 watch(
   () => props.id,
@@ -33,6 +41,7 @@ const tabClass = (active: boolean) =>
       <div class="flex flex-1 gap-1 rounded-lg bg-base-content/10 p-1" role="tablist">
         <button type="button" role="tab" :aria-selected="panel.activeTab.value === 'files'" :class="tabClass(panel.activeTab.value === 'files')" @click="panel.show('files')">
           Files
+          <span v-if="fileCount" class="text-xs text-base-content/60">{{ fileCount }}</span>
         </button>
         <button type="button" role="tab" :aria-selected="panel.activeTab.value === 'members'" :class="tabClass(panel.activeTab.value === 'members')" @click="panel.show('members')">
           Members
@@ -50,6 +59,6 @@ const tabClass = (active: boolean) =>
     </div>
 
     <MembersTab v-if="panel.activeTab.value === 'members'" :conversation-id="id" />
-    <FilesTabPlaceholder v-else />
+    <FilesTab v-else :conversation-id="id" />
   </template>
 </template>

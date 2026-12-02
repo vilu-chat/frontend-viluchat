@@ -2,22 +2,32 @@
 import { computed } from 'vue'
 import { useUserStore } from '@/stores/users'
 import { formatMessageTime, formatTimeOfDay } from '@/utils/formatChatTime'
+import type { MessageAttachmentView, OutgoingMessage } from '@/types/chat'
+import MessageAttachments from '@/components/chat/MessageAttachments.vue'
 import UserAvatar from '@/components/shared/UserAvatar.vue'
 
 const props = defineProps<{
+  conversationId: string
   body: string | null
+  attachments: MessageAttachmentView[]
   senderId: string
   createdAt: string
   editedAt?: string | null
   deletedAt?: string | null
   showHeader: boolean
-  status?: 'pending' | 'failed'
+  status?: OutgoingMessage['status']
+  errorMessage?: string
 }>()
 
 const emit = defineEmits<{ retry: []; discard: [] }>()
 
 const users = useUserStore()
 const senderName = computed(() => users.displayName(props.senderId))
+const isInFlight = computed(() => props.status === 'pending' || props.status === 'uploading')
+const failureText = computed(() => {
+  const headline = props.attachments.some((file) => file.failed) ? "Couldn't upload." : "Couldn't send."
+  return props.errorMessage ? `${headline} ${props.errorMessage}` : headline
+})
 </script>
 
 <template>
@@ -44,14 +54,19 @@ const senderName = computed(() => users.displayName(props.senderId))
       </div>
 
       <p v-if="deletedAt" class="italic text-base-content/40">Message deleted</p>
-      <p
-        v-else
-        class="leading-relaxed break-words whitespace-pre-wrap"
-        :class="{ 'opacity-50': status === 'pending', 'text-error': status === 'failed' }"
-      >{{ body }}<span v-if="editedAt" class="ml-1 text-[10px] text-base-content/40">(edited)</span></p>
+      <template v-else>
+        <p
+          v-if="body"
+          class="leading-relaxed break-words whitespace-pre-wrap"
+          :class="{ 'opacity-50': isInFlight, 'text-error': status === 'failed' }"
+        >{{ body }}<span v-if="editedAt" class="ml-1 text-[10px] text-base-content/40">(edited)</span></p>
+        <div :class="{ 'opacity-60': isInFlight }">
+          <MessageAttachments :conversation-id="conversationId" :attachments="attachments" />
+        </div>
+      </template>
 
-      <div v-if="status === 'failed'" class="flex gap-3 text-xs text-error">
-        <span>Couldn't send.</span>
+      <div v-if="status === 'failed'" class="mt-1 flex gap-3 text-xs text-error">
+        <span>{{ failureText }}</span>
         <button type="button" class="link" @click="emit('retry')">Retry</button>
         <button type="button" class="link" @click="emit('discard')">Discard</button>
       </div>

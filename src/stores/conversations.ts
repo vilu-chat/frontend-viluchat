@@ -2,12 +2,38 @@ import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import * as messageApi from '@/services/messageService'
 import { useUserStore } from '@/stores/users'
-import type { Conversation as ApiConversation, ConversationSummary, MemberRole, Message } from '@/types/api'
+import type {
+  Conversation as ApiConversation,
+  ConversationSummary,
+  MemberRole,
+  Message,
+  MessagePreviewDto,
+} from '@/types/api'
 import type { ConversationMember, ConversationListItem, MemberListEntry } from '@/types/chat'
 import { ApiError } from '@/utils/http'
 
 const PAGE_SIZE = 30
 const MEMBER_PREVIEW_SIZE = 4
+
+function withoutDownloadUrls(message: Message): MessagePreviewDto {
+  return {
+    ...message,
+    attachments: message.attachments.map(({ url: _url, ...attachmentWithoutUrl }) => attachmentWithoutUrl),
+  }
+}
+
+function attachmentPreviewText(message: MessagePreviewDto): string {
+  const { attachments } = message
+  if (message.kind === 'image') return attachments.length === 1 ? 'Photo' : `${attachments.length} photos`
+  const [first] = attachments
+  if (!first) return ''
+  return attachments.length === 1 ? first.file_name : `${first.file_name} +${attachments.length - 1}`
+}
+
+function previewTextOf(message: MessagePreviewDto): string {
+  if (message.deleted_at) return 'Message deleted'
+  return message.body || attachmentPreviewText(message)
+}
 
 /** For conversations we only know through their detailsById, e.g. one we just created. */
 function summaryFromDetails(conversation: ApiConversation, currentUserId: string | undefined): ConversationSummary {
@@ -62,7 +88,7 @@ export const useConversationStore = defineStore('conversations', () => {
       members,
       lastMessage: last
         ? {
-            text: last.deleted_at ? 'Message deleted' : (last.body ?? ''),
+            text: previewTextOf(last),
             sentAt: last.created_at,
             senderName: users.displayName(last.sender_id),
             fromMe: last.sender_id === currentUserId,
@@ -295,7 +321,7 @@ export const useConversationStore = defineStore('conversations', () => {
   function applyMessage(message: Message): void {
     const summary = summariesById.value[message.conversation_id]
     if (!summary || message.seq < summary.last_seq) return
-    summary.last_message = message
+    summary.last_message = withoutDownloadUrls(message)
     summary.last_seq = message.seq
     // The server marks the sender's own message as read.
     if (message.sender_id === users.currentUser?.id) summary.last_read_seq = Math.max(summary.last_read_seq, message.seq)

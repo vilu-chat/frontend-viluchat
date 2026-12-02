@@ -1,13 +1,36 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
+import { uploadFile } from '@/services/fileUpload'
 import * as messageApi from '@/services/messageService'
 import { useConversationStore } from '@/stores/conversations'
 import { useUserStore } from '@/stores/users'
-import type { Message } from '@/types/api'
-import type { ConversationMessages } from '@/types/chat'
+import type { Attachment, AttachmentCreate, Message, MessageCreate } from '@/types/api'
+import type { ConversationMessages, OutgoingAttachment, OutgoingMessage } from '@/types/chat'
+import { isInlineImage, normalizeContentType } from '@/utils/attachmentRules'
 import { ApiError } from '@/utils/http'
 
 const PAGE_SIZE = 50
+const DOWNLOAD_URL_LIFETIME_MS = 10 * 60_000
+const DOWNLOAD_URL_REFRESH_MARGIN_MS = 60_000
+
+function toOutgoingAttachment(file: File): OutgoingAttachment {
+  const showsInline = isInlineImage(normalizeContentType(file.type))
+  return {
+    localId: crypto.randomUUID(),
+    file,
+    previewUrl: showsInline ? URL.createObjectURL(file) : null,
+    progress: 0,
+    status: 'uploading',
+    uploaded: null,
+    error: null,
+  }
+}
+
+function revokePreviewUrls(outgoing: OutgoingMessage): void {
+  for (const attachment of outgoing.attachments) {
+    if (attachment.previewUrl) URL.revokeObjectURL(attachment.previewUrl)
+  }
+}
 
 function emptyState(): ConversationMessages {
   return { messages: [], outgoing: [], hasMoreOlder: false, loading: false, loaded: false, error: null }
@@ -19,6 +42,21 @@ export const useMessageStore = defineStore('messages', () => {
   const stateByConversationId = ref<Record<string, ConversationMessages>>({})
   /** Unsent composer text per conversation. Not persisted. */
   const drafts = ref<Record<string, string>>({})
+  /** When each download URL was received. Deliberately not reactive and not persisted. */
+  const urlReceivedAt = new Map<string, number>()
+
+  function rememberUrlsOf(messages: Message[]): void {
+    const now = Date.now()
+    for (const message of messages) {
+      for (const attachment of message.attachments) urlReceivedAt.set(attachment.id, now)
+    }
+  }
+
+  function isUrlAboutToExpire(attachmentId: string): boolean {
+    const receivedAt = urlReceivedAt.get(attachmentId)
+    if (receivedAt === undefined) return true
+    return Date.now() - receivedAt > DOWNLOAD_URL_LIFETIME_MS - DOWNLOAD_URL_REFRESH_MARGIN_MS
+  }
 
   function setDraft(conversationId: string, text: string): void {
     if (text) drafts.value[conversationId] = text
@@ -37,11 +75,15 @@ export const useMessageStore = defineStore('messages', () => {
   function mergeMessages(conversationId: string, incoming: Message[]): void {
     if (!incoming.length) return
     const state = getOrCreateState(conversationId)
+    rememberUrlsOf(incoming)
     const merged = new Map(state.messages.map((message) => [message.id, message]))
     for (const message of incoming) merged.set(message.id, message)
     state.messages = [...merged.values()].sort((a, b) => a.seq - b.seq)
 
     const confirmed = new Set(incoming.map((message) => message.client_msg_id))
+    for (const outgoing of state.outgoing) {
+      if (confirmed.has(outgoing.client_msg_id)) revokePreviewUrls(outgoing)
+    }
     state.outgoing = state.outgoing.filter((o) => !confirmed.has(o.client_msg_id))
 
     conversations.applyMessage(state.messages[state.messages.length - 1]!)
@@ -100,19 +142,56 @@ export const useMessageStore = defineStore('messages', () => {
     })
   }
 
-  async function sendOutgoing(conversationId: string, clientMsgId: string): Promise<Message | null> {
+  async function uploadPendingFiles(conversationId: string, attachments: OutgoingAttachment[]): Promise<void> {
+    const toUpload = attachments.filter((attachment) => attachment.status !== 'uploaded')
+    await Promise.all(
+      toUpload.map(async (attachment) => {
+        attachment.status = 'uploading'
+        attachment.error = null
+        attachment.progress = 0
+        try {
+          attachment.uploaded = await uploadFile(conversationId, attachment.file, (fraction) => {
+            attachment.progress = fraction
+          })
+          attachment.status = 'uploaded'
+        } catch (e) {
+          attachment.status = 'failed'
+          attachment.error = ApiError.from(e)
+        }
+      }),
+    )
+  }
+
+  function buildPayload(outgoing: OutgoingMessage): MessageCreate {
+    const uploaded = outgoing.attachments.map((attachment) => attachment.uploaded as AttachmentCreate)
+    return {
+      client_msg_id: outgoing.client_msg_id,
+      body: outgoing.body || undefined,
+      attachments: uploaded.length ? uploaded : undefined,
+    }
+  }
+
+  async function deliver(conversationId: string, clientMsgId: string): Promise<Message | null> {
     const findOutgoing = () => getOrCreateState(conversationId).outgoing.find((outgoingMessage) => outgoingMessage.client_msg_id === clientMsgId)
     const outgoing = findOutgoing()
     if (!outgoing) return null
 
-    outgoing.status = 'pending'
     outgoing.error = null
+    if (!outgoing.payload) {
+      outgoing.status = 'uploading'
+      await uploadPendingFiles(conversationId, outgoing.attachments)
+      const firstFailedFile = outgoing.attachments.find((attachment) => attachment.status === 'failed')
+      if (firstFailedFile) {
+        outgoing.status = 'failed'
+        outgoing.error = firstFailedFile.error
+        return null
+      }
+      outgoing.payload = buildPayload(outgoing)
+    }
+
+    outgoing.status = 'pending'
     try {
-      const message = await messageApi.sendMessage(conversationId, {
-        client_msg_id: outgoing.client_msg_id,
-        kind: outgoing.kind,
-        body: outgoing.body,
-      })
+      const message = await messageApi.sendMessage(conversationId, outgoing.payload)
       mergeMessages(conversationId, [message])
       return message
     } catch (e) {
@@ -125,35 +204,82 @@ export const useMessageStore = defineStore('messages', () => {
     }
   }
 
-  function send(conversationId: string, body: string): Promise<Message | null> {
-    getOrCreateState(conversationId).outgoing.push({
-      client_msg_id: crypto.randomUUID(),
+  function send(conversationId: string, body: string, files: File[] = []): Promise<Message | null> {
+    const state = getOrCreateState(conversationId)
+    const clientMsgId = crypto.randomUUID()
+    state.outgoing.push({
+      client_msg_id: clientMsgId,
       conversation_id: conversationId,
-      kind: 'text',
       body,
       created_at: new Date().toISOString(),
-      status: 'pending',
+      status: files.length ? 'uploading' : 'pending',
       error: null,
+      attachments: files.map(toOutgoingAttachment),
+      payload: null,
     })
-    const clientMsgId = getOrCreateState(conversationId).outgoing.at(-1)!.client_msg_id
-    return sendOutgoing(conversationId, clientMsgId)
+    return deliver(conversationId, clientMsgId)
   }
 
   async function retry(conversationId: string, clientMsgId: string): Promise<Message | null> {
     const outgoing = findState(conversationId)?.outgoing.find((outgoingMessage) => outgoingMessage.client_msg_id === clientMsgId)
     if (outgoing?.status !== 'failed') return null
-    return sendOutgoing(conversationId, clientMsgId)
+    return deliver(conversationId, clientMsgId)
   }
 
   function discard(conversationId: string, clientMsgId: string): void {
     const state = getOrCreateState(conversationId)
+    for (const outgoing of state.outgoing) {
+      if (outgoing.client_msg_id === clientMsgId) revokePreviewUrls(outgoing)
+    }
     state.outgoing = state.outgoing.filter((outgoingMessage) => outgoingMessage.client_msg_id !== clientMsgId)
   }
 
   function forget(conversationId: string): void {
+    for (const outgoing of stateByConversationId.value[conversationId]?.outgoing ?? []) revokePreviewUrls(outgoing)
     delete stateByConversationId.value[conversationId]
     delete drafts.value[conversationId]
   }
 
-  return { stateByConversationId, drafts, setDraft, findState, getOrCreateState, loadLatest, loadOlder, loadMissedMessages, send, retry, discard, forget }
+  function findMessageOfAttachment(conversationId: string, attachmentId: string): Message | undefined {
+    return findState(conversationId)?.messages.find((message) => message.attachments.some((attachment) => attachment.id === attachmentId))
+  }
+
+  /** Swaps in the newer copy (fresh `url`, new `folder_id`) of a file wherever it is shown. */
+  function replaceAttachment(conversationId: string, attachment: Attachment): void {
+    urlReceivedAt.set(attachment.id, Date.now())
+    const message = findMessageOfAttachment(conversationId, attachment.id)
+    if (!message) return
+    message.attachments = message.attachments.map((existing) => (existing.id === attachment.id ? attachment : existing))
+  }
+
+  /** Mirrors the server: a message left without text and files is deleted. */
+  function removeAttachment(conversationId: string, attachmentId: string): void {
+    const message = findMessageOfAttachment(conversationId, attachmentId)
+    if (!message) return
+    message.attachments = message.attachments.filter((attachment) => attachment.id !== attachmentId)
+    urlReceivedAt.delete(attachmentId)
+    const hasNothingLeft = !message.body?.trim() && message.attachments.length === 0
+    if (hasNothingLeft) {
+      message.body = null
+      message.deleted_at = new Date().toISOString()
+    }
+  }
+
+  return {
+    stateByConversationId,
+    drafts,
+    setDraft,
+    findState,
+    getOrCreateState,
+    loadLatest,
+    loadOlder,
+    loadMissedMessages,
+    send,
+    retry,
+    discard,
+    forget,
+    replaceAttachment,
+    removeAttachment,
+    isUrlAboutToExpire,
+  }
 })

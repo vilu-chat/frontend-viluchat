@@ -93,8 +93,8 @@ const groupSubtitle = computed(() => {
   return `${memberCountText} · ${firstNames.length ? `${firstNames.join(', ')} and you` : 'Just you'}`
 })
 
-function sendMessage(body: string) {
-  if (props.id) messageStore.send(props.id, body)
+function sendMessage(body: string, files: File[]) {
+  if (props.id) messageStore.send(props.id, body, files)
 }
 </script>
 

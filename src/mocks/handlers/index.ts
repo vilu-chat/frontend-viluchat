@@ -1,6 +1,8 @@
 import { HttpResponse, http } from 'msw'
 import type { AppConfig } from '@/lib/config'
+import { attachmentAndStorageHandlers } from '@/mocks/handlers/attachments'
 import { conversationHandlers } from '@/mocks/handlers/conversations'
+import { folderHandlers } from '@/mocks/handlers/folders'
 import { userHandlers } from '@/mocks/handlers/users'
 
 const mockAppConfig: AppConfig = {
@@ -14,4 +16,6 @@ export const handlers = [
   http.get('*/config.json', () => HttpResponse.json(mockAppConfig)),
   ...userHandlers,
   ...conversationHandlers,
+  ...folderHandlers,
+  ...attachmentAndStorageHandlers,
 ]

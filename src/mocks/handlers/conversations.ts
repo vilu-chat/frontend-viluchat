@@ -1,5 +1,6 @@
 import { HttpResponse, http } from 'msw'
 import type {
+  AttachmentCreate,
   Conversation,
   ConversationPage,
   ConversationSummary,
@@ -7,14 +8,15 @@ import type {
   GroupCreate,
   Member,
   MemberRoleUpdate,
-  Message,
   MessageCreate,
   MessagePage,
   ReadPosition,
   ReadUpdate,
 } from '@/types/api'
 import { db, findActiveUser, saveDb } from '@/mocks/db'
-import type { MockConversation, MockMember } from '@/mocks/seed'
+import { deriveKind, storedObjects, toMessage, toMessagePreview } from '@/mocks/files'
+import type { MockAttachment, MockConversation, MockMember, MockMessage } from '@/mocks/seed'
+import { isInlineImage } from '@/utils/attachmentRules'
 import { badRequest, conflict, forbidden, noContent, notFound, paginateByOffset, validationError } from '@/mocks/handlers/responses'
 import { withLoggedInCaller } from '@/mocks/handlers/withLoggedInCaller'
 
@@ -22,6 +24,8 @@ const CONVERSATIONS_URL = '*/api/v1/conversations'
 const GROUP_TITLE_MAX_LENGTH = 100
 const GROUP_MAX_INVITED_MEMBERS = 99
 const MESSAGE_BODY_MAX_LENGTH = 4000
+const MAX_ATTACHMENTS_PER_MESSAGE = 10
+const MAX_IMAGE_DIMENSION = 20000
 const MEMBER_PREVIEW_COUNT = 4
 const DEFAULT_PAGE_SIZE = 50
 
@@ -34,10 +38,10 @@ const messagesInOrder = (conversationId: string) =>
 const latestMessage = (conversationId: string) => messagesInOrder(conversationId).at(-1)
 const lastSeq = (conversationId: string) => latestMessage(conversationId)?.seq ?? 0
 const lastActivityAt = (conversation: MockConversation) => latestMessage(conversation.id)?.created_at ?? conversation.created_at
-const findMember = (conversation: MockConversation, userId: string) =>
+export const findMember = (conversation: MockConversation, userId: string) =>
   conversation.members.find((member) => member.user_id === userId)
 
-const findConversationOfMember = (conversationId: string, userId: string) => {
+export const findConversationOfMember = (conversationId: string, userId: string) => {
   const conversation = db.conversations.find(({ id, deleted_at }) => id === conversationId && !deleted_at)
   return conversation && findMember(conversation, userId) ? conversation : undefined
 }
@@ -80,7 +84,7 @@ function toSummarySeenBy(viewerId: string, conversation: MockConversation): Conv
     title: conversation.title,
     last_seq: lastSeq(conversation.id),
     unread_count: unreadFromOthers.length,
-    last_message: messages.at(-1) ?? null,
+    last_message: messages.length ? toMessagePreview(messages.at(-1)!) : null,
     updated_at: lastActivityAt(conversation),
     last_read_seq: viewerReadSeq,
     member_count: conversation.members.length,
@@ -89,6 +93,27 @@ function toSummarySeenBy(viewerId: string, conversation: MockConversation): Conv
       .filter((userId) => userId !== viewerId)
       .slice(0, MEMBER_PREVIEW_COUNT),
   }
+}
+
+/** The same checks the server makes against the stored objects; null when everything is fine. */
+function checkUploadedFiles(conversationId: string, callerId: string, files: AttachmentCreate[]) {
+  const keyPrefix = `attachments/${conversationId}/${callerId}/`
+  const seenKeys = new Set<string>()
+  for (const file of files) {
+    if (!file.object_key.startsWith(keyPrefix)) return badRequest('Invalid object_key.')
+    if (seenKeys.has(file.object_key)) return badRequest('The same object_key was given twice.')
+    seenKeys.add(file.object_key)
+
+    const stored = storedObjects.get(file.object_key)
+    if (!stored) return badRequest(`${file.file_name} was not uploaded.`)
+    if (stored.blob.size !== file.size_bytes || stored.contentType !== file.content_type) {
+      return badRequest(`${file.file_name} does not match the uploaded file.`)
+    }
+    if (db.attachments.some((attachment) => attachment.object_key === file.object_key)) {
+      return conflict(`${file.file_name} is already attached to a message.`)
+    }
+  }
+  return null
 }
 
 function createConversation(fields: Pick<MockConversation, 'type' | 'title' | 'created_by' | 'members'>) {
@@ -177,10 +202,10 @@ const singleConversationHandlers = [
 
       if (afterSeq !== null) {
         const newer = messages.filter((message) => message.seq > Number(afterSeq))
-        return HttpResponse.json<MessagePage>({ items: newer.slice(0, pageSize), has_more: newer.length > pageSize })
+        return HttpResponse.json<MessagePage>({ items: newer.slice(0, pageSize).map(toMessage), has_more: newer.length > pageSize })
       }
       const older = beforeSeq === null ? messages : messages.filter((message) => message.seq < Number(beforeSeq))
-      return HttpResponse.json<MessagePage>({ items: older.slice(-pageSize), has_more: older.length > pageSize })
+      return HttpResponse.json<MessagePage>({ items: older.slice(-pageSize).map(toMessage), has_more: older.length > pageSize })
     }),
   ),
 
@@ -189,32 +214,65 @@ const singleConversationHandlers = [
     withLoggedInCaller<ConversationParams>(async ({ params: { conversationId }, request, callerId }) => {
       const conversation = findConversationOfMember(conversationId, callerId)
       if (!conversation) return notFound('Conversation')
-      const { client_msg_id, kind, body } = (await request.json()) as MessageCreate
-      if (!body || body.length > MESSAGE_BODY_MAX_LENGTH) return validationError('body', `Length must be 1–${MESSAGE_BODY_MAX_LENGTH}.`)
+      const { client_msg_id, body, attachments = [] } = (await request.json()) as MessageCreate
       if (!client_msg_id) return validationError('client_msg_id', 'Missing data for required field.')
+      if (body && body.length > MESSAGE_BODY_MAX_LENGTH) return validationError('body', `Length must be at most ${MESSAGE_BODY_MAX_LENGTH}.`)
+      if (!body?.trim() && !attachments.length) return validationError('body', 'A message needs a body or an attachment.')
+      if (attachments.length > MAX_ATTACHMENTS_PER_MESSAGE) {
+        return validationError('attachments', `Must contain at most ${MAX_ATTACHMENTS_PER_MESSAGE} items.`)
+      }
+      for (const file of attachments) {
+        const hasWidth = file.width != null
+        if (hasWidth !== (file.height != null)) return validationError('attachments', 'width and height must be given together.')
+        if (hasWidth && !isInlineImage(file.content_type)) return validationError('attachments', 'width and height are only allowed for image files.')
+        const dimensions = [file.width, file.height].filter((value): value is number => value != null)
+        if (dimensions.some((value) => value < 1 || value > MAX_IMAGE_DIMENSION)) {
+          return validationError('attachments', `width and height must be 1–${MAX_IMAGE_DIMENSION}.`)
+        }
+      }
 
       const alreadySent = db.messages.find(
         (message) => message.conversation_id === conversationId && message.client_msg_id === client_msg_id,
       )
-      if (alreadySent) return HttpResponse.json(alreadySent)
+      if (alreadySent) return HttpResponse.json(toMessage(alreadySent))
 
-      const message: Message = {
+      const fileProblem = checkUploadedFiles(conversationId, callerId, attachments)
+      if (fileProblem) return fileProblem
+
+      const message: MockMessage = {
         id: crypto.randomUUID(),
         conversation_id: conversationId,
         seq: lastSeq(conversationId) + 1,
         sender_id: callerId,
         client_msg_id,
-        kind: kind ?? 'text',
-        body,
+        kind: deriveKind(attachments),
+        body: body?.trim() ? body : null,
         reply_to_id: null,
         created_at: new Date().toISOString(),
         edited_at: null,
         deleted_at: null,
       }
       db.messages.push(message)
+      for (const file of attachments) {
+        const stored: MockAttachment = {
+          id: crypto.randomUUID(),
+          message_id: message.id,
+          conversation_id: conversationId,
+          folder_id: null,
+          owner_id: callerId,
+          file_name: file.file_name,
+          content_type: file.content_type,
+          size_bytes: file.size_bytes,
+          width: file.width ?? null,
+          height: file.height ?? null,
+          created_at: message.created_at,
+          object_key: file.object_key,
+        }
+        db.attachments.push(stored)
+      }
       findMember(conversation, callerId)!.last_read_seq = message.seq
       saveDb()
-      return HttpResponse.json(message, { status: 201 })
+      return HttpResponse.json(toMessage(message), { status: 201 })
     }),
   ),
 

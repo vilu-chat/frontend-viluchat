@@ -1,15 +1,16 @@
-import type { Message } from '@/types/api'
-import { seedConversations, seedMessages, seedRelations, seedUsers } from '@/mocks/seed'
-import type { MockConversation, MockRelation, MockUser } from '@/mocks/seed'
+import { seedAttachments, seedConversations, seedFolders, seedMessages, seedRelations, seedUsers } from '@/mocks/seed'
+import type { MockAttachment, MockConversation, MockFolder, MockMessage, MockRelation, MockUser } from '@/mocks/seed'
 
-const STORAGE_KEY = 'mock.db.v2'
+const STORAGE_KEY = 'mock.db.v3'
 const RESET_URL_FLAG = 'mock-reset'
 
 export interface MockDb {
   users: MockUser[]
   relations: MockRelation[]
   conversations: MockConversation[]
-  messages: Message[]
+  messages: MockMessage[]
+  attachments: MockAttachment[]
+  folders: MockFolder[]
 }
 
 function createSeededDb(): MockDb {
@@ -18,6 +19,8 @@ function createSeededDb(): MockDb {
     relations: seedRelations,
     conversations: seedConversations,
     messages: seedMessages,
+    attachments: seedAttachments,
+    folders: seedFolders,
   })
 }
 

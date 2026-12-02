@@ -1,5 +1,14 @@
-import type { Message, UserMe } from '@/types/api'
+import type { AttachmentMeta, Folder, Message, UserMe } from '@/types/api'
 import { SEED_USER_IDS as ID } from '@/mocks/session'
+
+/** Stored without files: they live in `db.attachments` and get a URL when served. */
+export type MockMessage = Omit<Message, 'attachments'>
+
+export interface MockAttachment extends AttachmentMeta {
+  object_key: string
+}
+
+export type MockFolder = Omit<Folder, 'attachment_count'>
 
 export interface MockUser extends UserMe {
   username: string
@@ -94,7 +103,7 @@ export const seedConversations: MockConversation[] = [
   },
 ]
 
-function seedMessage(conversationId: string, seq: number, senderId: string, body: string, sentMinutesAgo: number): Message {
+function seedMessage(conversationId: string, seq: number, senderId: string, body: string, sentMinutesAgo: number): MockMessage {
   return {
     id: crypto.randomUUID(),
     conversation_id: conversationId,
@@ -110,10 +119,23 @@ function seedMessage(conversationId: string, seq: number, senderId: string, body
   }
 }
 
-export const seedMessages: Message[] = [
+export const seedMessages: MockMessage[] = [
   seedMessage(ANNA_BOB_DIRECT_ID, 1, ID.anna, 'Hi Bob!', 300),
   seedMessage(ANNA_BOB_DIRECT_ID, 2, ID.bob, 'Hey Anna, how is the frontend going?', 290),
   seedMessage(ANNA_BOB_DIRECT_ID, 3, ID.bob, 'Did you see the new design?', 20),
   seedMessage(PROJECT_GROUP_ID, 1, ID.anna, 'Welcome to the project group.', 200),
   seedMessage(PROJECT_GROUP_ID, 2, ID.cecilia, 'Thanks for adding me!', 60),
+]
+
+// Uploaded bytes only live in memory, so no seeded message carries a file.
+export const seedAttachments: MockAttachment[] = []
+
+export const seedFolders: MockFolder[] = [
+  {
+    id: crypto.randomUUID(),
+    conversation_id: PROJECT_GROUP_ID,
+    name: 'Design',
+    created_by: ID.anna,
+    created_at: minutesAgo(2 * DAY),
+  },
 ]

@@ -88,9 +88,30 @@ export interface RelationPage {
 // ---------------------------------------------------------------------------
 
 export type ConversationType = 'direct' | 'group'
-export type MessageKind = 'text'
+export type MessageKind = 'text' | 'image' | 'file'
 
-export interface Message {
+/** A file without a download URL, as carried by conversation previews. */
+export interface AttachmentMeta {
+  id: string
+  message_id: string
+  conversation_id: string
+  folder_id: string | null
+  /** The sender of the message the file belongs to. */
+  owner_id: string
+  file_name: string
+  content_type: string
+  size_bytes: number
+  width: number | null
+  height: number | null
+  created_at: string
+}
+
+export interface Attachment extends AttachmentMeta {
+  /** Presigned GET, valid for 10 minutes. Never persist it. */
+  url: string
+}
+
+interface MessageFields {
   id: string
   conversation_id: string
   /** Monotonic per-conversation sequence number. */
@@ -98,12 +119,21 @@ export interface Message {
   sender_id: string
   client_msg_id: string
   kind: MessageKind
-  /** `null` once the message is deleted. */
+  /** `null` once the message is deleted or when it only carries files. */
   body: string | null
   reply_to_id: string | null
   created_at: string
   edited_at: string | null
   deleted_at: string | null
+}
+
+export interface Message extends MessageFields {
+  attachments: Attachment[]
+}
+
+/** The `last_message` of a conversation summary: files have no URLs. */
+export interface MessagePreviewDto extends MessageFields {
+  attachments: AttachmentMeta[]
 }
 
 /** List entry from `GET /api/v1/conversations`. Has no members. */
@@ -113,7 +143,7 @@ export interface ConversationSummary {
   title: string | null
   last_seq: number
   unread_count: number
-  last_message: Message | null
+  last_message: MessagePreviewDto | null
   updated_at: string
   /** The caller's read position. */
   last_read_seq: number
@@ -171,12 +201,66 @@ export interface MessagePage {
   has_more: boolean
 }
 
+export interface UploadUrlRequest {
+  /** 1–255 chars. */
+  file_name: string
+  /** Lowercase `type/subtype` without parameters. */
+  content_type: string
+  size_bytes: number
+}
+
+export interface UploadUrlResponse {
+  upload_url: string
+  object_key: string
+  expires_in: number
+  /** Send exactly these on the PUT: the content type is part of the signature. */
+  headers: Record<string, string>
+}
+
+export interface AttachmentCreate {
+  object_key: string
+  file_name: string
+  content_type: string
+  size_bytes: number
+  /** Images only; must be sent together with `height`. */
+  width?: number
+  height?: number
+}
+
 export interface MessageCreate {
   client_msg_id: string
-  /** Defaults to `text`. */
-  kind?: MessageKind
-  /** 1–4000 chars. */
-  body: string
+  /** ≤4000 chars. Optional when there are attachments. */
+  body?: string | null
+  /** 0–10 files. */
+  attachments?: AttachmentCreate[]
+}
+
+export interface Folder {
+  id: string
+  conversation_id: string
+  name: string
+  created_by: string
+  created_at: string
+  attachment_count: number
+}
+
+export interface FolderList {
+  items: Folder[]
+}
+
+/** `POST` and `PATCH` of a folder. 1–100 chars, unique per conversation ignoring case. */
+export interface FolderNameBody {
+  name: string
+}
+
+export interface AttachmentPage {
+  items: Attachment[]
+  next_cursor: string | null
+}
+
+/** `PATCH .../attachments/{id}`: `null` takes the file out of its folder. The field must be present. */
+export interface AttachmentFolderUpdate {
+  folder_id: string | null
 }
 
 /** `PUT /api/v1/conversations/{id}/read`: only moves forward. */

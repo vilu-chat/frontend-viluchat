@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
+import AttachmentActionDialogs from '@/components/chat/AttachmentActionDialogs.vue'
 import AppSidebar from '@/components/sidebar/AppSidebar.vue'
 import { useConversationPanel } from '@/composables/useConversationPanel'
 import { useRelationStore } from '@/stores/relations'
@@ -38,5 +39,7 @@ onMounted(async () => {
         <component :is="Component" />
       </aside>
     </RouterView>
+
+    <AttachmentActionDialogs />
   </div>
 </template>
