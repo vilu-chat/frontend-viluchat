@@ -121,7 +121,7 @@ async function confirmPendingAction() {
 
 <template>
   <div class="flex min-h-0 flex-1 flex-col">
-    <div class="px-4 pt-2 pb-3">
+    <div class="pt-3 pr-14 pb-3 pl-4">
       <h2 class="text-2xl font-bold">Members</h2>
       <p class="text-sm text-base-content/50">{{ members.length }} {{ members.length === 1 ? 'person' : 'people' }}</p>
     </div>

@@ -8,7 +8,6 @@ export function useConversationPanel() {
   return {
     activeTab,
     toggle: (tab: ConversationPanelTab) => (activeTab.value = activeTab.value === tab ? null : tab),
-    show: (tab: ConversationPanelTab) => (activeTab.value = tab),
     close: () => (activeTab.value = null),
   }
 }

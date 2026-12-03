@@ -93,6 +93,11 @@ const groupSubtitle = computed(() => {
   return `${memberCountText} · ${firstNames.length ? `${firstNames.join(', ')} and you` : 'Just you'}`
 })
 
+const headerToggleClass = (active: boolean) =>
+  `flex size-9 items-center justify-center rounded-full transition hover:scale-110 ${
+    active ? 'bg-base-content/10 text-base-content hover:bg-base-content/20' : 'text-base-content/60 hover:bg-hover hover:text-base-content'
+  }`
+
 function sendMessage(body: string, files: File[]) {
   if (props.id) messageStore.send(props.id, body, files)
 }
@@ -113,25 +118,25 @@ function sendMessage(body: string, files: File[]) {
       </div>
       <div class="ml-auto flex shrink-0 items-center gap-2">
         <button
+          v-if="conversation.type === 'group'"
           type="button"
-          class="flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors"
-          :class="panel.activeTab.value === 'members' ? 'bg-primary text-primary-content' : 'bg-base-content/10 text-primary hover:bg-hover'"
+          :class="headerToggleClass(panel.activeTab.value === 'members')"
           :aria-pressed="panel.activeTab.value === 'members'"
+          aria-label="Members"
+          title="Members"
           @click="panel.toggle('members')"
         >
-          <Users class="size-4" aria-hidden="true" />
-          Members
-          <span class="rounded-full bg-base-content/20 px-2 text-xs">{{ conversation.activeMemberCount }}</span>
+          <Users class="size-5" aria-hidden="true" />
         </button>
         <button
           type="button"
-          class="flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors"
-          :class="panel.activeTab.value === 'files' ? 'bg-primary text-primary-content' : 'bg-base-content/10 text-primary hover:bg-hover'"
+          :class="headerToggleClass(panel.activeTab.value === 'files')"
           :aria-pressed="panel.activeTab.value === 'files'"
+          aria-label="Files"
+          title="Files"
           @click="panel.toggle('files')"
         >
-          <Folder class="size-4" aria-hidden="true" />
-          Files
+          <Folder class="size-5" aria-hidden="true" />
         </button>
       </div>
     </header>
