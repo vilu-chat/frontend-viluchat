@@ -244,6 +244,23 @@ export const useConversationStore = defineStore('conversations', () => {
     }
   }
 
+  async function addMembers(conversationId: string, userIds: string[]): Promise<void> {
+    try {
+      await messageService.addMembers(conversationId, userIds)
+    } catch (e) {
+      await refreshMembersAfterConflict(conversationId, e)
+      throw ApiError.from(e)
+    }
+    const conversation = await fetchConversationWithMembers(conversationId).catch(() => {
+      delete detailsById.value[conversationId]
+    })
+    const summary = summariesById.value[conversationId]
+    if (conversation && summary) {
+      const { member_count, member_preview_ids } = summaryFromDetails(conversation, users.currentUser?.id)
+      Object.assign(summary, { member_count, member_preview_ids })
+    }
+  }
+
   async function leaveGroup(conversationId: string): Promise<void> {
     try {
       await messageService.leaveConversation(conversationId, users.currentUser!.id)
@@ -321,6 +338,7 @@ export const useConversationStore = defineStore('conversations', () => {
     whyCurrentUserCannotLeave,
     promoteToAdmin,
     kickMember,
+    addMembers,
     leaveGroup,
     openDirect,
     createGroup,

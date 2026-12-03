@@ -11,6 +11,8 @@ import type {
   FolderNameBody,
   GroupCreate,
   Member,
+  MemberAdd,
+  MemberList,
   MemberRoleUpdate,
   Message,
   MessageCreate,
@@ -134,6 +136,14 @@ export function promoteToAdmin(conversationId: string, userId: string, signal?: 
   return messagesApi.patch<Member>(
     memberPath(conversationId, userId),
     { role: 'admin' } satisfies MemberRoleUpdate,
+    { signal },
+  )
+}
+
+export function addMembers(conversationId: string, userIds: string[], signal?: AbortSignal) {
+  return messagesApi.post<MemberList>(
+    `${conversationPath(conversationId)}/members`,
+    { user_ids: userIds } satisfies MemberAdd,
     { signal },
   )
 }

@@ -7,6 +7,8 @@ import type {
   DirectCreate,
   GroupCreate,
   Member,
+  MemberAdd,
+  MemberList,
   MemberRoleUpdate,
   MessageCreate,
   MessagePage,
@@ -17,12 +19,12 @@ import { db, findActiveUser, saveDb } from '@/mocks/db'
 import { deriveKind, storedObjects, toMessage, toMessagePreview } from '@/mocks/files'
 import type { MockAttachment, MockConversation, MockMember, MockMessage } from '@/mocks/seed'
 import { isInlineImage } from '@/utils/attachmentRules'
+import { MAX_GROUP_MEMBERS, MAX_INVITED_MEMBERS } from '@/utils/groupRules'
 import { badRequest, conflict, forbidden, noContent, notFound, paginateByOffset, validationError } from '@/mocks/handlers/responses'
 import { withLoggedInCaller } from '@/mocks/handlers/withLoggedInCaller'
 
 const CONVERSATIONS_URL = '*/api/v1/conversations'
 const GROUP_TITLE_MAX_LENGTH = 100
-const GROUP_MAX_INVITED_MEMBERS = 99
 const MESSAGE_BODY_MAX_LENGTH = 4000
 const MAX_ATTACHMENTS_PER_MESSAGE = 10
 const MAX_IMAGE_DIMENSION = 20000
@@ -143,8 +145,8 @@ const conversationListHandlers = [
     withLoggedInCaller(async ({ request, callerId }) => {
       const { title, member_ids } = (await request.json()) as GroupCreate
       if (!title || title.length > GROUP_TITLE_MAX_LENGTH) return validationError('title', `Length must be 1–${GROUP_TITLE_MAX_LENGTH}.`)
-      if (!member_ids?.length || member_ids.length > GROUP_MAX_INVITED_MEMBERS) {
-        return validationError('member_ids', `Must contain 1–${GROUP_MAX_INVITED_MEMBERS} items.`)
+      if (!member_ids?.length || member_ids.length > MAX_INVITED_MEMBERS) {
+        return validationError('member_ids', `Must contain 1–${MAX_INVITED_MEMBERS} items.`)
       }
       const invitedUserIds = [...new Set(member_ids)].filter((userId) => userId !== callerId)
       if (!invitedUserIds.every(findActiveUser)) return notFound('Member')
@@ -273,6 +275,30 @@ const singleConversationHandlers = [
       findMember(conversation, callerId)!.last_read_seq = message.seq
       saveDb()
       return HttpResponse.json(toMessage(message), { status: 201 })
+    }),
+  ),
+
+  http.post(
+    `${CONVERSATIONS_URL}/:conversationId/members`,
+    withLoggedInCaller<ConversationParams>(async ({ params: { conversationId }, request, callerId }) => {
+      const conversation = findConversationOfMember(conversationId, callerId)
+      if (!conversation) return notFound('Conversation')
+      const { user_ids } = (await request.json()) as MemberAdd
+      if (!user_ids?.length || user_ids.length > MAX_INVITED_MEMBERS) {
+        return validationError('user_ids', `Must contain 1–${MAX_INVITED_MEMBERS} items.`)
+      }
+      if (conversation.type !== 'group') return badRequest('Only group conversations support this.')
+
+      const newUserIds = [...new Set(user_ids)].filter((userId) => !findMember(conversation, userId))
+      if (conversation.members.length + newUserIds.length > MAX_GROUP_MEMBERS) {
+        return conflict(`A group can have at most ${MAX_GROUP_MEMBERS} members.`)
+      }
+      const added = newUserIds.map((userId) => ({ ...newMember(userId, 'member'), last_read_seq: lastSeq(conversationId) }))
+      conversation.members.push(...added)
+      saveDb()
+      return HttpResponse.json<MemberList>({
+        items: added.map(({ user_id, role, joined_at }) => ({ user_id, role, joined_at })),
+      })
     }),
   ),
 

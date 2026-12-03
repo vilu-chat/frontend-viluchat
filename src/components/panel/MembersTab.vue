@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { LogOut } from '@lucide/vue'
+import { LogOut, UserPlus } from '@lucide/vue'
 import { useConversationPanel } from '@/composables/useConversationPanel'
 import { useConversationStore } from '@/stores/conversations'
 import { useFileStore } from '@/stores/files'
@@ -10,6 +10,7 @@ import type { MemberListEntry } from '@/types/chat'
 import { ApiError } from '@/utils/http'
 import ConfirmDialog from '@/components/shared/ConfirmDialog.vue'
 import MemberRow from '@/components/panel/MemberRow.vue'
+import AddMembersDialog from '@/components/panel/AddMembersDialog.vue'
 
 const props = defineProps<{ conversationId: string }>()
 
@@ -30,6 +31,7 @@ type PendingAction = { kind: 'leave' } | { kind: 'promote'; member: MemberListEn
 
 const pendingAction = ref<PendingAction | null>(null)
 const busy = ref(false)
+const addingMembers = ref(false)
 const actionError = ref<string | null>(null)
 
 const dialogText = computed(() => {
@@ -128,20 +130,32 @@ async function confirmPendingAction() {
 
     <p v-if="actionError && !pendingAction" class="px-4 pb-2 text-sm text-error" role="alert">{{ actionError }}</p>
 
-    <ul class="min-h-0 flex-1 overflow-y-auto px-3">
-      <li v-for="member in members" :key="member.id">
-        <MemberRow
-          :member="member"
-          :has-menu="isGroup && !member.isCurrentUser"
-          :can-promote="currentUserIsAdmin && member.role === 'member'"
-          :can-kick="currentUserIsAdmin && member.role === 'member'"
-          :busy="busy"
-          @message="messageMember(member.id)"
-          @promote="askToPromote(member)"
-          @kick="askToKick(member)"
-        />
-      </li>
-    </ul>
+    <div class="min-h-0 flex-1 overflow-y-auto px-3">
+      <ul>
+        <li v-for="member in members" :key="member.id">
+          <MemberRow
+            :member="member"
+            :has-menu="isGroup && !member.isCurrentUser"
+            :can-promote="currentUserIsAdmin && member.role === 'member'"
+            :can-kick="currentUserIsAdmin && member.role === 'member'"
+            :busy="busy"
+            @message="messageMember(member.id)"
+            @promote="askToPromote(member)"
+            @kick="askToKick(member)"
+          />
+        </li>
+      </ul>
+
+      <button
+        v-if="isGroup && members.length"
+        type="button"
+        class="ui-btn mt-3 mb-2 w-full bg-base-content/5 py-2.5 hover:bg-hover"
+        @click="addingMembers = true"
+      >
+        <UserPlus class="size-4" aria-hidden="true" />
+        Add to group
+      </button>
+    </div>
 
     <div v-if="isGroup" class="flex flex-col gap-2 p-4">
       <button type="button" class="ui-btn ui-btn-ghost w-full" :disabled="!!whyCannotLeave" @click="askToLeave">
@@ -150,6 +164,13 @@ async function confirmPendingAction() {
       </button>
       <p v-if="whyCannotLeave" class="text-center text-xs text-base-content/50">{{ whyCannotLeave }}</p>
     </div>
+
+    <AddMembersDialog
+      v-if="addingMembers"
+      :key="conversationId"
+      :conversation-id="conversationId"
+      @close="addingMembers = false"
+    />
 
     <ConfirmDialog
       :open="!!pendingAction"

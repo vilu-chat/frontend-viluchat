@@ -171,6 +171,15 @@ export interface MemberRoleUpdate {
   role: 'admin'
 }
 
+export interface MemberAdd {
+  /** 1–99 ids. */
+  user_ids: string[]
+}
+
+export interface MemberList {
+  items: Member[]
+}
+
 /** Full conversation from `GET /api/v1/conversations/{id}`. */
 export interface Conversation {
   id: string
