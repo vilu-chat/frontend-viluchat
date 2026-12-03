@@ -203,7 +203,7 @@ const menuItem = 'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-lef
         </div>
         <button
           type="button"
-          class="flex size-9 shrink-0 items-center justify-center rounded-md text-primary transition-colors hover:bg-hover"
+          class="flex size-9 shrink-0 items-center justify-center rounded-md text-base-content transition-colors hover:bg-hover"
           aria-label="New folder"
           title="New folder"
           @click="startCreatingFolder"
