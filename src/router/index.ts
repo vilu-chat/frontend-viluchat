@@ -26,12 +26,13 @@ export const router = createRouter({
         {
           path: 'chats/:id?',
           name: 'chats',
-          // `default` fills the middle column, `sidebar` fills the list under the tabs.
+          // `default` fills the middle column, `sidebar` the list under the tabs and `panel` the right column.
           components: {
             default: () => import('@/views/ChatView.vue'),
             sidebar: () => import('@/components/chats/ConversationList.vue'),
+            panel: () => import('@/components/panel/ConversationPanel.vue'),
           },
-          props: { default: true },
+          props: { default: true, panel: true },
         },
         {
           path: 'friends',

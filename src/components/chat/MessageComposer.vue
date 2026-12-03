@@ -1,16 +1,35 @@
 <script setup lang="ts">
-import { nextTick, onMounted, ref } from 'vue'
-import { Folder, Paperclip } from '@lucide/vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { FileText, Paperclip, X } from '@lucide/vue'
+import {
+  isInlineImage,
+  MAX_ATTACHMENTS_PER_MESSAGE,
+  MAX_FILE_BYTES,
+  normalizeContentType,
+} from '@/utils/attachmentRules'
+import { formatBytes } from '@/utils/formatBytes'
 
 defineProps<{ placeholder: string }>()
-const emit = defineEmits<{ send: [body: string] }>()
+const emit = defineEmits<{ send: [body: string, files: File[]] }>()
 
 const MAX_MESSAGE_LENGTH = 4000
 const MAX_TEXTAREA_HEIGHT_PX = 240
 
+interface SelectedFile {
+  id: string
+  file: File
+  previewUrl: string | null
+}
+
 /** Owned by the parent so it survives switching conversations. */
 const draft = defineModel<string>({ default: '' })
 const textarea = ref<HTMLTextAreaElement | null>(null)
+const fileInput = ref<HTMLInputElement | null>(null)
+const selectedFiles = ref<SelectedFile[]>([])
+const fileProblem = ref<string | null>(null)
+const draggingOver = ref(false)
+
+const canSend = computed(() => draft.value.trim().length > 0 || selectedFiles.value.length > 0)
 
 function fitTextareaToContent() {
   const el = textarea.value
@@ -19,10 +38,65 @@ function fitTextareaToContent() {
   el.style.height = `${Math.min(el.scrollHeight, MAX_TEXTAREA_HEIGHT_PX)}px`
 }
 
+function releasePreview(selected: SelectedFile) {
+  if (selected.previewUrl) URL.revokeObjectURL(selected.previewUrl)
+}
+
+function addFiles(files: File[]) {
+  const problems: string[] = []
+  for (const file of files) {
+    if (selectedFiles.value.length >= MAX_ATTACHMENTS_PER_MESSAGE) {
+      problems.push(`At most ${MAX_ATTACHMENTS_PER_MESSAGE} files per message.`)
+      break
+    }
+    if (file.size > MAX_FILE_BYTES) {
+      problems.push(`${file.name} is larger than ${formatBytes(MAX_FILE_BYTES)}.`)
+      continue
+    }
+    if (file.size === 0) {
+      problems.push(`${file.name} is empty.`)
+      continue
+    }
+    const showsInline = isInlineImage(normalizeContentType(file.type))
+    selectedFiles.value.push({
+      id: crypto.randomUUID(),
+      file,
+      previewUrl: showsInline ? URL.createObjectURL(file) : null,
+    })
+  }
+  fileProblem.value = problems.length ? problems.join(' ') : null
+  textarea.value?.focus()
+}
+
+function removeFile(id: string) {
+  const selected = selectedFiles.value.find((candidate) => candidate.id === id)
+  if (selected) releasePreview(selected)
+  selectedFiles.value = selectedFiles.value.filter((candidate) => candidate.id !== id)
+  fileProblem.value = null
+}
+
+function openFilePicker() {
+  fileInput.value?.click()
+}
+
+function onFilesPicked(event: Event) {
+  const input = event.target as HTMLInputElement
+  addFiles([...(input.files ?? [])])
+  input.value = ''
+}
+
+function onDrop(event: DragEvent) {
+  draggingOver.value = false
+  addFiles([...(event.dataTransfer?.files ?? [])])
+}
+
 async function send() {
-  const body = draft.value.trim()
-  if (!body) return
-  emit('send', body)
+  if (!canSend.value) return
+  const files = selectedFiles.value.map((selected) => selected.file)
+  emit('send', draft.value.trim(), files)
+  selectedFiles.value.forEach(releasePreview)
+  selectedFiles.value = []
+  fileProblem.value = null
   draft.value = ''
   await nextTick()
   fitTextareaToContent()
@@ -38,25 +112,50 @@ function sendOnEnter(event: KeyboardEvent) {
 
 // A restored draft may span several lines.
 onMounted(fitTextareaToContent)
-
-// TODO: uploads don't exist yet; attachments will end up in the Files panel.
-function attachFile() {}
+onBeforeUnmount(() => selectedFiles.value.forEach(releasePreview))
 </script>
 
 <template>
-  <form class="shrink-0 border-t border-border px-4 pt-2 pb-4" @submit.prevent="send">
-    <p class="mb-2 flex items-center gap-1.5 pl-14 text-xs text-base-content/40">
-      <Folder class="size-3" aria-hidden="true" />
-      Attachments save to <span class="text-primary">Files</span>
-    </p>
+  <form
+    class="shrink-0 border-t border-border px-4 pt-2 pb-4"
+    :class="draggingOver ? 'bg-primary/10' : ''"
+    @submit.prevent="send"
+    @dragover.prevent="draggingOver = true"
+    @dragleave.prevent="draggingOver = false"
+    @drop.prevent="onDrop"
+  >
+    <ul v-if="selectedFiles.length" class="mb-2 flex flex-wrap gap-2 pl-14" aria-label="Files to send">
+      <li
+        v-for="selected in selectedFiles"
+        :key="selected.id"
+        class="flex max-w-56 items-center gap-2 rounded-lg border border-border bg-base-content/5 py-1 pr-1 pl-1.5"
+      >
+        <img v-if="selected.previewUrl" :src="selected.previewUrl" alt="" class="size-8 shrink-0 rounded object-cover" />
+        <FileText v-else class="size-8 shrink-0 text-base-content/60" aria-hidden="true" />
+        <span class="min-w-0">
+          <span class="block truncate text-xs font-semibold" :title="selected.file.name">{{ selected.file.name }}</span>
+          <span class="block text-[10px] text-base-content/50">{{ formatBytes(selected.file.size) }}</span>
+        </span>
+        <button
+          type="button"
+          class="flex size-6 shrink-0 items-center justify-center rounded-md text-base-content/60 hover:bg-hover"
+          :aria-label="`Remove ${selected.file.name}`"
+          @click="removeFile(selected.id)"
+        >
+          <X class="size-3.5" aria-hidden="true" />
+        </button>
+      </li>
+    </ul>
+    <p v-if="fileProblem" class="mb-2 pl-14 text-xs text-error" role="alert">{{ fileProblem }}</p>
 
     <div class="flex items-end gap-3">
+      <input ref="fileInput" type="file" multiple class="hidden" @change="onFilesPicked" />
       <button
         type="button"
         class="flex size-10 shrink-0 items-center justify-center rounded-full bg-hover text-base-content/70 transition-colors hover:bg-hover-strong hover:text-base-content"
         aria-label="Attach file"
         title="Attach file"
-        @click="attachFile"
+        @click="openFilePicker"
       >
         <Paperclip class="size-4" aria-hidden="true" />
       </button>

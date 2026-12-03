@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { Folder, Users } from '@lucide/vue'
+import { useConversationPanel } from '@/composables/useConversationPanel'
 import { useConversationStore } from '@/stores/conversations'
 import { useMessageStore } from '@/stores/messages'
 import GroupAvatar from '@/components/shared/GroupAvatar.vue'
@@ -11,6 +13,7 @@ const props = defineProps<{ id?: string }>()
 
 const conversationStore = useConversationStore()
 const messageStore = useMessageStore()
+const panel = useConversationPanel()
 const conversation = computed(() => (props.id ? conversationStore.getById(props.id) : undefined))
 const fetching = ref(false)
 
@@ -90,8 +93,8 @@ const groupSubtitle = computed(() => {
   return `${memberCountText} · ${firstNames.length ? `${firstNames.join(', ')} and you` : 'Just you'}`
 })
 
-function sendMessage(body: string) {
-  if (props.id) messageStore.send(props.id, body)
+function sendMessage(body: string, files: File[]) {
+  if (props.id) messageStore.send(props.id, body, files)
 }
 </script>
 
@@ -107,6 +110,29 @@ function sendMessage(body: string) {
       <div class="min-w-0">
         <h1 class="truncate font-semibold leading-tight">{{ conversation.name }}</h1>
         <p v-if="groupSubtitle" class="truncate text-xs text-base-content/50">{{ groupSubtitle }}</p>
+      </div>
+      <div class="ml-auto flex shrink-0 items-center gap-2">
+        <button
+          type="button"
+          class="flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors"
+          :class="panel.activeTab.value === 'members' ? 'bg-primary text-primary-content' : 'bg-base-content/10 text-primary hover:bg-hover'"
+          :aria-pressed="panel.activeTab.value === 'members'"
+          @click="panel.toggle('members')"
+        >
+          <Users class="size-4" aria-hidden="true" />
+          Members
+          <span class="rounded-full bg-base-content/20 px-2 text-xs">{{ conversation.memberCount }}</span>
+        </button>
+        <button
+          type="button"
+          class="flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors"
+          :class="panel.activeTab.value === 'files' ? 'bg-primary text-primary-content' : 'bg-base-content/10 text-primary hover:bg-hover'"
+          :aria-pressed="panel.activeTab.value === 'files'"
+          @click="panel.toggle('files')"
+        >
+          <Folder class="size-4" aria-hidden="true" />
+          Files
+        </button>
       </div>
     </header>
 

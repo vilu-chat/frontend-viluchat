@@ -1,11 +1,17 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { computed, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
+import AttachmentActionDialogs from '@/components/chat/AttachmentActionDialogs.vue'
 import AppSidebar from '@/components/sidebar/AppSidebar.vue'
+import { useConversationPanel } from '@/composables/useConversationPanel'
 import { useRelationStore } from '@/stores/relations'
 import { useUserStore } from '@/stores/users'
 
 const users = useUserStore()
 const relations = useRelationStore()
+const route = useRoute()
+const { activeTab } = useConversationPanel()
+const panelIsVisible = computed(() => !!activeTab.value && !!route.params.id)
 
 onMounted(async () => {
   await users.fetchCurrentUser()
@@ -28,8 +34,12 @@ onMounted(async () => {
       </RouterView>
     </main>
 
-    <aside class="w-70 shrink-0 flex-col border-l border-border bg-sidebar">
-      <div class="p-4 font-semibold">Files panel</div>
-    </aside>
+    <RouterView v-slot="{ Component }" name="panel">
+      <aside v-if="Component && panelIsVisible" class="flex w-80 shrink-0 flex-col border-l border-border bg-sidebar">
+        <component :is="Component" />
+      </aside>
+    </RouterView>
+
+    <AttachmentActionDialogs />
   </div>
 </template>
