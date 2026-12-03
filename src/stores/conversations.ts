@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import * as messageApi from '@/services/messageService'
+import * as messageService from '@/services/messageService'
 import { useUserStore } from '@/stores/users'
 import type {
   Conversation as ApiConversation,
@@ -35,7 +35,6 @@ function previewTextOf(message: MessagePreviewDto): string {
   return message.body || attachmentPreviewText(message)
 }
 
-/** For conversations we only know through their detailsById, e.g. one we just created. */
 function summaryFromDetails(conversation: ApiConversation, currentUserId: string | undefined): ConversationSummary {
   return {
     id: conversation.id,
@@ -58,17 +57,12 @@ export const useConversationStore = defineStore('conversations', () => {
   const users = useUserStore()
 
   const summariesById = ref<Record<string, ConversationSummary>>({})
-  /** Full conversations (with members), loaded on demand. */
   const detailsById = ref<Record<string, ApiConversation>>({})
   const nextCursor = ref<string | null>(null)
   const loading = ref(false)
   const error = ref<ApiError | null>(null)
   const firstPageLoaded = ref(false)
   let latestListFetchId = 0
-
-  // ---------------------------------------------------------------------------
-  // Mapping to the UI type
-  // ---------------------------------------------------------------------------
 
   function toConversationListItem(summary: ConversationSummary): ConversationListItem {
     const currentUserId = users.currentUser?.id
@@ -112,11 +106,6 @@ export const useConversationStore = defineStore('conversations', () => {
     return detail ? toConversationListItem(summaryFromDetails(detail, users.currentUser?.id)) : undefined
   }
 
-  // ---------------------------------------------------------------------------
-  // Loading
-  // ---------------------------------------------------------------------------
-
-  /** The list then shows the summary's member preview until the chat is opened again. */
   function dropDetailsWithOutdatedMembers(items: ConversationSummary[]): void {
     for (const summary of items) {
       const detail = detailsById.value[summary.id]
@@ -124,7 +113,7 @@ export const useConversationStore = defineStore('conversations', () => {
     }
   }
 
-  /** Failures are ignored: the list falls back to placeholder names. */
+  // Failures are ignored: the list falls back to placeholder names.
   async function loadUsersShownIn(items: ConversationSummary[]): Promise<void> {
     const userIds = new Set<string>()
     for (const summary of items) {
@@ -135,18 +124,17 @@ export const useConversationStore = defineStore('conversations', () => {
   }
 
   async function fetchAndStoreDetails(id: string): Promise<ApiConversation> {
-    const conversation = await messageApi.getConversation(id)
+    const conversation = await messageService.getConversation(id)
     detailsById.value[id] = conversation
     return conversation
   }
 
-  /** Loads the first page, replacing whatever was loaded before. Errors land in `error`. */
   async function fetchFirstPage(): Promise<void> {
     const thisFetchId = ++latestListFetchId
     loading.value = true
     error.value = null
     try {
-      const page = await messageApi.listConversations({ limit: PAGE_SIZE })
+      const page = await messageService.listConversations({ limit: PAGE_SIZE })
       const items = page.items
       if (thisFetchId !== latestListFetchId) return
       summariesById.value = Object.fromEntries(items.map((summary) => [summary.id, summary]))
@@ -161,7 +149,6 @@ export const useConversationStore = defineStore('conversations', () => {
     }
   }
 
-  /** Unlike `fetchFirstPage`, keeps pages already scrolled in (e.g. when switching sidebar tabs). */
   function loadFirstPageIfNeeded(): Promise<void> {
     if (firstPageLoaded.value || loading.value) return Promise.resolve()
     return fetchFirstPage()
@@ -173,7 +160,7 @@ export const useConversationStore = defineStore('conversations', () => {
     loading.value = true
     error.value = null
     try {
-      const page = await messageApi.listConversations({ limit: PAGE_SIZE, cursor: nextCursor.value })
+      const page = await messageService.listConversations({ limit: PAGE_SIZE, cursor: nextCursor.value })
       const items = page.items
       if (thisFetchId !== latestListFetchId) return
       for (const summary of items) summariesById.value[summary.id] = summary
@@ -187,16 +174,11 @@ export const useConversationStore = defineStore('conversations', () => {
     }
   }
 
-  /** Loads one conversation with its members (e.g. when opened via URL and not in the list yet). */
   async function fetchConversationWithMembers(id: string): Promise<ApiConversation> {
     const conversation = await fetchAndStoreDetails(id)
     await users.ensureUsers(conversation.members.map((member) => member.user_id)).catch(() => {})
     return conversation
   }
-
-  // ---------------------------------------------------------------------------
-  // Members
-  // ---------------------------------------------------------------------------
 
   function memberListOf(conversationId: string): MemberListEntry[] | undefined {
     const detail = detailsById.value[conversationId]
@@ -228,7 +210,6 @@ export const useConversationStore = defineStore('conversations', () => {
     return isOnlyAdmin && others.length ? 'Make another member admin before you leave.' : null
   }
 
-  /** Someone else changed roles or membership meanwhile, so show the real state. */
   async function refreshMembersAfterConflict(conversationId: string, error: unknown): Promise<void> {
     const { status } = ApiError.from(error)
     if (status === 403 || status === 404 || status === 409) {
@@ -238,7 +219,7 @@ export const useConversationStore = defineStore('conversations', () => {
 
   async function promoteToAdmin(conversationId: string, userId: string): Promise<void> {
     try {
-      const promoted = await messageApi.promoteToAdmin(conversationId, userId)
+      const promoted = await messageService.promoteToAdmin(conversationId, userId)
       const stored = detailsById.value[conversationId]?.members.find((member) => member.user_id === userId)
       if (stored) stored.role = promoted.role
     } catch (e) {
@@ -249,7 +230,7 @@ export const useConversationStore = defineStore('conversations', () => {
 
   async function kickMember(conversationId: string, userId: string): Promise<void> {
     try {
-      await messageApi.removeMember(conversationId, userId)
+      await messageService.removeMember(conversationId, userId)
     } catch (e) {
       await refreshMembersAfterConflict(conversationId, e)
       throw ApiError.from(e)
@@ -265,7 +246,7 @@ export const useConversationStore = defineStore('conversations', () => {
 
   async function leaveGroup(conversationId: string): Promise<void> {
     try {
-      await messageApi.removeMember(conversationId, users.currentUser!.id)
+      await messageService.leaveConversation(conversationId, users.currentUser!.id)
     } catch (e) {
       await refreshMembersAfterConflict(conversationId, e)
       throw ApiError.from(e)
@@ -274,30 +255,25 @@ export const useConversationStore = defineStore('conversations', () => {
     delete detailsById.value[conversationId]
   }
 
-  // ---------------------------------------------------------------------------
-  // Mutations
-  // ---------------------------------------------------------------------------
-
   function storeCreatedConversation(conversation: ApiConversation) {
     detailsById.value[conversation.id] = conversation
     summariesById.value[conversation.id] ??= summaryFromDetails(conversation, users.currentUser?.id)
   }
 
   async function openDirect(userId: string): Promise<ApiConversation> {
-    const conversation = await messageApi.getOrCreateDirect(userId)
+    const conversation = await messageService.getOrCreateDirectConversation(userId)
     storeCreatedConversation(conversation)
     await users.ensureUsers(conversation.members.map((member) => member.user_id)).catch(() => {})
     return conversation
   }
 
   async function createGroup(title: string, memberIds: string[]): Promise<ApiConversation> {
-    const conversation = await messageApi.createGroup({ title, member_ids: memberIds })
+    const conversation = await messageService.createGroup({ title, member_ids: memberIds })
     storeCreatedConversation(conversation)
     await users.ensureUsers(conversation.members.map((member) => member.user_id)).catch(() => {})
     return conversation
   }
 
-  /** Optimistically clears the unread badge, then persists the read position. */
   async function markAsRead(id: string): Promise<void> {
     const summary = summariesById.value[id]
     if (!summary || summary.unread_count === 0 || summary.last_seq <= 0) return
@@ -307,7 +283,7 @@ export const useConversationStore = defineStore('conversations', () => {
     summary.unread_count = 0
     summary.last_read_seq = summary.last_seq
     try {
-      await messageApi.markRead(id, summary.last_seq)
+      await messageService.markRead(id, summary.last_seq)
     } catch {
       // Restore unless something else (e.g. a newer read) already changed it.
       if (summary.unread_count === 0) {
@@ -317,7 +293,6 @@ export const useConversationStore = defineStore('conversations', () => {
     }
   }
 
-  /** Keeps the summary in sync with a message we just sent or received. */
   function applyMessage(message: Message): void {
     const summary = summariesById.value[message.conversation_id]
     if (!summary || message.seq < summary.last_seq) return

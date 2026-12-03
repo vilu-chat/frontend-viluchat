@@ -1,7 +1,7 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
 import { uploadFile } from '@/services/fileUpload'
-import * as messageApi from '@/services/messageService'
+import * as messageService from '@/services/messageService'
 import { useConversationStore } from '@/stores/conversations'
 import { useUserStore } from '@/stores/users'
 import type { Attachment, AttachmentCreate, Message, MessageCreate } from '@/types/api'
@@ -40,9 +40,8 @@ export const useMessageStore = defineStore('messages', () => {
   const conversations = useConversationStore()
   const users = useUserStore()
   const stateByConversationId = ref<Record<string, ConversationMessages>>({})
-  /** Unsent composer text per conversation. Not persisted. */
   const drafts = ref<Record<string, string>>({})
-  /** When each download URL was received. Deliberately not reactive and not persisted. */
+  // Deliberately not reactive.
   const urlReceivedAt = new Map<string, number>()
 
   function rememberUrlsOf(messages: Message[]): void {
@@ -106,7 +105,7 @@ export const useMessageStore = defineStore('messages', () => {
 
   function loadLatest(conversationId: string): Promise<void> {
     return runWithLoadingState(conversationId, async (state) => {
-      const page = await messageApi.listMessages(conversationId, { limit: PAGE_SIZE })
+      const page = await messageService.listMessages(conversationId, { limit: PAGE_SIZE })
       mergeMessages(conversationId, page.items)
       state.hasMoreOlder = page.has_more
       state.loaded = true
@@ -120,7 +119,7 @@ export const useMessageStore = defineStore('messages', () => {
     if (!state.hasMoreOlder) return
 
     return runWithLoadingState(conversationId, async () => {
-      const page = await messageApi.listMessages(conversationId, { before_seq: oldest.seq, limit: PAGE_SIZE })
+      const page = await messageService.listMessages(conversationId, { before_seq: oldest.seq, limit: PAGE_SIZE })
       mergeMessages(conversationId, page.items)
       state.hasMoreOlder = page.has_more
     })
@@ -133,7 +132,7 @@ export const useMessageStore = defineStore('messages', () => {
     return runWithLoadingState(conversationId, async () => {
       let afterSeq = state.confirmedMessages[state.confirmedMessages.length - 1]!.seq
       for (;;) {
-        const page = await messageApi.listMessages(conversationId, { after_seq: afterSeq, limit: PAGE_SIZE })
+        const page = await messageService.listMessages(conversationId, { after_seq: afterSeq, limit: PAGE_SIZE })
         mergeMessages(conversationId, page.items)
         const newest = page.items.reduce((max, message) => Math.max(max, message.seq), afterSeq)
         if (!page.has_more || newest <= afterSeq) break
@@ -191,7 +190,7 @@ export const useMessageStore = defineStore('messages', () => {
 
     outgoing.status = 'sending-message'
     try {
-      const message = await messageApi.sendMessage(conversationId, outgoing.payload)
+      const message = await messageService.sendMessage(conversationId, outgoing.payload)
       mergeMessages(conversationId, [message])
       return message
     } catch (e) {
@@ -244,7 +243,6 @@ export const useMessageStore = defineStore('messages', () => {
     return findState(conversationId)?.confirmedMessages.find((message) => message.attachments.some((attachment) => attachment.id === attachmentId))
   }
 
-  /** Swaps in the newer copy (fresh `url`, new `folder_id`) of a file wherever it is shown. */
   function replaceAttachment(conversationId: string, attachment: Attachment): void {
     urlReceivedAt.set(attachment.id, Date.now())
     const message = findMessageOfAttachment(conversationId, attachment.id)
@@ -252,7 +250,7 @@ export const useMessageStore = defineStore('messages', () => {
     message.attachments = message.attachments.map((existing) => (existing.id === attachment.id ? attachment : existing))
   }
 
-  /** Mirrors the server: a message left without text and files is deleted. */
+  // Mirrors the server: a message left without text and files is deleted.
   function removeAttachment(conversationId: string, attachmentId: string): void {
     const message = findMessageOfAttachment(conversationId, attachmentId)
     if (!message) return

@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
-import * as userApi from '@/services/userService'
+import * as userService from '@/services/userService'
 import type { User, UserMe, UserUpdate } from '@/types/api'
 import { ApiError } from '@/utils/http'
 
@@ -29,7 +29,7 @@ export const useUserStore = defineStore('users', () => {
   async function fetchCurrentUser(): Promise<UserMe | null> {
     currentUserError.value = null
     try {
-      cacheCurrentUser(await userApi.getCurrentUser())
+      cacheCurrentUser(await userService.getCurrentUser())
       return currentUser.value
     } catch (e) {
       currentUserError.value = ApiError.from(e)
@@ -38,13 +38,13 @@ export const useUserStore = defineStore('users', () => {
   }
 
   async function updateCurrentUser(patch: UserUpdate): Promise<UserMe> {
-    const updated = await userApi.updateCurrentUser(patch)
+    const updated = await userService.updateCurrentUser(patch)
     cacheCurrentUser(updated)
     return updated
   }
 
   async function deleteCurrentUser(): Promise<void> {
-    await userApi.deleteCurrentUser()
+    await userService.deleteCurrentUser()
     if (currentUser.value) delete byId.value[currentUser.value.id]
     currentUser.value = null
   }
@@ -61,7 +61,7 @@ export const useUserStore = defineStore('users', () => {
     }
 
     if (idsToLookUp.length) {
-      const lookupRequest = userApi
+      const lookupRequest = userService
         .lookupUsers(idsToLookUp)
         .then((users) => {
           for (const user of users) byId.value[user.id] = user

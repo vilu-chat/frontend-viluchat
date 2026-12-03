@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
-import * as messageApi from '@/services/messageService'
+import * as messageService from '@/services/messageService'
 import { useMessageStore } from '@/stores/messages'
 import type { Attachment, Folder } from '@/types/api'
 import { ApiError } from '@/utils/http'
@@ -43,30 +43,29 @@ export const useFileStore = defineStore('files', () => {
   }
 
   async function loadFolders(conversationId: string): Promise<void> {
-    const { items } = await messageApi.listFolders(conversationId)
+    const { items } = await messageService.listFolders(conversationId)
     foldersByConversationId.value[conversationId] = items
   }
 
   async function createFolder(conversationId: string, name: string): Promise<Folder> {
-    const folder = await messageApi.createFolder(conversationId, name)
+    const folder = await messageService.createFolder(conversationId, name)
     foldersByConversationId.value[conversationId] = [...foldersOf(conversationId), folder].sort(byName)
     return folder
   }
 
   async function renameFolder(conversationId: string, folderId: string, name: string): Promise<void> {
-    const renamed = await messageApi.renameFolder(conversationId, folderId, name)
+    const renamed = await messageService.renameFolder(conversationId, folderId, name)
     foldersByConversationId.value[conversationId] = foldersOf(conversationId)
       .map((folder) => (folder.id === folderId ? renamed : folder))
       .sort(byName)
   }
 
   async function deleteFolder(conversationId: string, folderId: string): Promise<void> {
-    await messageApi.deleteFolder(conversationId, folderId)
+    await messageService.deleteFolder(conversationId, folderId)
     foldersByConversationId.value[conversationId] = foldersOf(conversationId).filter((folder) => folder.id !== folderId)
     delete folderFilesByFolderId.value[folderId]
   }
 
-  /** Loads the first page, or the next one when `more` is set. */
   async function loadFolderFiles(conversationId: string, folderId: string, more = false): Promise<void> {
     folderFilesByFolderId.value[folderId] ??= emptyFolderFiles()
     const state = folderFilesByFolderId.value[folderId]
@@ -74,7 +73,7 @@ export const useFileStore = defineStore('files', () => {
     state.loading = true
     state.error = null
     try {
-      const page = await messageApi.listFolderFiles(conversationId, folderId, {
+      const page = await messageService.listFolderFiles(conversationId, folderId, {
         limit: FOLDER_FILES_PAGE_SIZE,
         cursor: more ? state.nextCursor : null,
       })
@@ -103,7 +102,7 @@ export const useFileStore = defineStore('files', () => {
   async function moveAttachment(conversationId: string, attachment: Attachment, folderId: string | null): Promise<void> {
     const previousFolderId = attachment.folder_id
     if (previousFolderId === folderId) return
-    const moved = await messageApi.moveAttachment(conversationId, attachment.id, folderId)
+    const moved = await messageService.moveAttachment(conversationId, attachment.id, folderId)
     messageStore.replaceAttachment(conversationId, moved)
 
     removeFromFolderList(previousFolderId, moved.id)
@@ -115,20 +114,19 @@ export const useFileStore = defineStore('files', () => {
   }
 
   async function deleteAttachment(conversationId: string, attachment: Attachment): Promise<void> {
-    await messageApi.deleteAttachment(conversationId, attachment.id)
+    await messageService.deleteAttachment(conversationId, attachment.id)
     messageStore.removeAttachment(conversationId, attachment.id)
     removeFromFolderList(attachment.folder_id, attachment.id)
     addToFolderCount(conversationId, attachment.folder_id, -1)
   }
 
   async function refreshAttachmentUrl(conversationId: string, attachmentId: string): Promise<Attachment> {
-    const fresh = await messageApi.getAttachment(conversationId, attachmentId)
+    const fresh = await messageService.getAttachment(conversationId, attachmentId)
     messageStore.replaceAttachment(conversationId, fresh)
     replaceInFolderLists(fresh)
     return fresh
   }
 
-  /** The attachment's own URL, or a fresh one when the old one is (nearly) expired. */
   async function downloadUrlOf(conversationId: string, attachment: Attachment): Promise<string> {
     if (!messageStore.isUrlAboutToExpire(attachment.id)) return attachment.url
     return (await refreshAttachmentUrl(conversationId, attachment.id)).url
