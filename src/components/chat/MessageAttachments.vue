@@ -7,7 +7,7 @@ import { isInlineImage } from '@/utils/attachmentRules'
 
 const props = defineProps<{ conversationId: string; attachments: MessageAttachmentView[] }>()
 
-const isShownInline = (view: MessageAttachmentView) => isInlineImage(view.contentType) && view.src !== null
+const isShownInline = (view: MessageAttachmentView) => isInlineImage(view.contentType) && view.downloadOrPreviewUrl !== null
 
 const images = computed(() => props.attachments.filter(isShownInline))
 const fileCards = computed(() => props.attachments.filter((view) => !isShownInline(view)))

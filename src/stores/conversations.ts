@@ -95,7 +95,7 @@ export const useConversationStore = defineStore('conversations', () => {
           }
         : undefined,
       unreadCount: summary.unread_count,
-      memberCount: detail ? detail.members.length : summary.member_count,
+      activeMemberCount: detail ? detail.members.length : summary.member_count,
     }
   }
 

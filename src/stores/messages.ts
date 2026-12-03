@@ -18,8 +18,8 @@ function toOutgoingAttachment(file: File): OutgoingAttachment {
   return {
     localId: crypto.randomUUID(),
     file,
-    previewUrl: showsInline ? URL.createObjectURL(file) : null,
-    progress: 0,
+    previewObjectUrl: showsInline ? URL.createObjectURL(file) : null,
+    uploadedFraction: 0,
     status: 'uploading',
     uploaded: null,
     error: null,
@@ -28,12 +28,12 @@ function toOutgoingAttachment(file: File): OutgoingAttachment {
 
 function revokePreviewUrls(outgoing: OutgoingMessage): void {
   for (const attachment of outgoing.attachments) {
-    if (attachment.previewUrl) URL.revokeObjectURL(attachment.previewUrl)
+    if (attachment.previewObjectUrl) URL.revokeObjectURL(attachment.previewObjectUrl)
   }
 }
 
 function emptyState(): ConversationMessages {
-  return { messages: [], outgoing: [], hasMoreOlder: false, loading: false, loaded: false, error: null }
+  return { confirmedMessages: [], outgoingMessages: [], hasMoreOlder: false, loading: false, loaded: false, error: null }
 }
 
 export const useMessageStore = defineStore('messages', () => {
@@ -76,17 +76,17 @@ export const useMessageStore = defineStore('messages', () => {
     if (!incoming.length) return
     const state = getOrCreateState(conversationId)
     rememberUrlsOf(incoming)
-    const merged = new Map(state.messages.map((message) => [message.id, message]))
+    const merged = new Map(state.confirmedMessages.map((message) => [message.id, message]))
     for (const message of incoming) merged.set(message.id, message)
-    state.messages = [...merged.values()].sort((a, b) => a.seq - b.seq)
+    state.confirmedMessages = [...merged.values()].sort((a, b) => a.seq - b.seq)
 
     const confirmed = new Set(incoming.map((message) => message.client_msg_id))
-    for (const outgoing of state.outgoing) {
+    for (const outgoing of state.outgoingMessages) {
       if (confirmed.has(outgoing.client_msg_id)) revokePreviewUrls(outgoing)
     }
-    state.outgoing = state.outgoing.filter((o) => !confirmed.has(o.client_msg_id))
+    state.outgoingMessages = state.outgoingMessages.filter((o) => !confirmed.has(o.client_msg_id))
 
-    conversations.applyMessage(state.messages[state.messages.length - 1]!)
+    conversations.applyMessage(state.confirmedMessages[state.confirmedMessages.length - 1]!)
     users.ensureUsers(incoming.map((message) => message.sender_id)).catch(() => {})
   }
 
@@ -115,7 +115,7 @@ export const useMessageStore = defineStore('messages', () => {
 
   async function loadOlder(conversationId: string): Promise<void> {
     const state = getOrCreateState(conversationId)
-    const oldest = state.messages[0]
+    const oldest = state.confirmedMessages[0]
     if (!oldest) return loadLatest(conversationId)
     if (!state.hasMoreOlder) return
 
@@ -128,10 +128,10 @@ export const useMessageStore = defineStore('messages', () => {
 
   async function loadMissedMessages(conversationId: string): Promise<void> {
     const state = getOrCreateState(conversationId)
-    if (!state.messages.length) return loadLatest(conversationId)
+    if (!state.confirmedMessages.length) return loadLatest(conversationId)
 
     return runWithLoadingState(conversationId, async () => {
-      let afterSeq = state.messages[state.messages.length - 1]!.seq
+      let afterSeq = state.confirmedMessages[state.confirmedMessages.length - 1]!.seq
       for (;;) {
         const page = await messageApi.listMessages(conversationId, { after_seq: afterSeq, limit: PAGE_SIZE })
         mergeMessages(conversationId, page.items)
@@ -148,10 +148,10 @@ export const useMessageStore = defineStore('messages', () => {
       toUpload.map(async (attachment) => {
         attachment.status = 'uploading'
         attachment.error = null
-        attachment.progress = 0
+        attachment.uploadedFraction = 0
         try {
           attachment.uploaded = await uploadFile(conversationId, attachment.file, (fraction) => {
-            attachment.progress = fraction
+            attachment.uploadedFraction = fraction
           })
           attachment.status = 'uploaded'
         } catch (e) {
@@ -172,13 +172,13 @@ export const useMessageStore = defineStore('messages', () => {
   }
 
   async function deliver(conversationId: string, clientMsgId: string): Promise<Message | null> {
-    const findOutgoing = () => getOrCreateState(conversationId).outgoing.find((outgoingMessage) => outgoingMessage.client_msg_id === clientMsgId)
+    const findOutgoing = () => getOrCreateState(conversationId).outgoingMessages.find((outgoingMessage) => outgoingMessage.client_msg_id === clientMsgId)
     const outgoing = findOutgoing()
     if (!outgoing) return null
 
     outgoing.error = null
     if (!outgoing.payload) {
-      outgoing.status = 'uploading'
+      outgoing.status = 'uploading-files'
       await uploadPendingFiles(conversationId, outgoing.attachments)
       const firstFailedFile = outgoing.attachments.find((attachment) => attachment.status === 'failed')
       if (firstFailedFile) {
@@ -189,7 +189,7 @@ export const useMessageStore = defineStore('messages', () => {
       outgoing.payload = buildPayload(outgoing)
     }
 
-    outgoing.status = 'pending'
+    outgoing.status = 'sending-message'
     try {
       const message = await messageApi.sendMessage(conversationId, outgoing.payload)
       mergeMessages(conversationId, [message])
@@ -207,12 +207,12 @@ export const useMessageStore = defineStore('messages', () => {
   function send(conversationId: string, body: string, files: File[] = []): Promise<Message | null> {
     const state = getOrCreateState(conversationId)
     const clientMsgId = crypto.randomUUID()
-    state.outgoing.push({
+    state.outgoingMessages.push({
       client_msg_id: clientMsgId,
       conversation_id: conversationId,
       body,
       created_at: new Date().toISOString(),
-      status: files.length ? 'uploading' : 'pending',
+      status: files.length ? 'uploading-files' : 'sending-message',
       error: null,
       attachments: files.map(toOutgoingAttachment),
       payload: null,
@@ -221,27 +221,27 @@ export const useMessageStore = defineStore('messages', () => {
   }
 
   async function retry(conversationId: string, clientMsgId: string): Promise<Message | null> {
-    const outgoing = findState(conversationId)?.outgoing.find((outgoingMessage) => outgoingMessage.client_msg_id === clientMsgId)
+    const outgoing = findState(conversationId)?.outgoingMessages.find((outgoingMessage) => outgoingMessage.client_msg_id === clientMsgId)
     if (outgoing?.status !== 'failed') return null
     return deliver(conversationId, clientMsgId)
   }
 
   function discard(conversationId: string, clientMsgId: string): void {
     const state = getOrCreateState(conversationId)
-    for (const outgoing of state.outgoing) {
+    for (const outgoing of state.outgoingMessages) {
       if (outgoing.client_msg_id === clientMsgId) revokePreviewUrls(outgoing)
     }
-    state.outgoing = state.outgoing.filter((outgoingMessage) => outgoingMessage.client_msg_id !== clientMsgId)
+    state.outgoingMessages = state.outgoingMessages.filter((outgoingMessage) => outgoingMessage.client_msg_id !== clientMsgId)
   }
 
   function forget(conversationId: string): void {
-    for (const outgoing of stateByConversationId.value[conversationId]?.outgoing ?? []) revokePreviewUrls(outgoing)
+    for (const outgoing of stateByConversationId.value[conversationId]?.outgoingMessages ?? []) revokePreviewUrls(outgoing)
     delete stateByConversationId.value[conversationId]
     delete drafts.value[conversationId]
   }
 
   function findMessageOfAttachment(conversationId: string, attachmentId: string): Message | undefined {
-    return findState(conversationId)?.messages.find((message) => message.attachments.some((attachment) => attachment.id === attachmentId))
+    return findState(conversationId)?.confirmedMessages.find((message) => message.attachments.some((attachment) => attachment.id === attachmentId))
   }
 
   /** Swaps in the newer copy (fresh `url`, new `folder_id`) of a file wherever it is shown. */

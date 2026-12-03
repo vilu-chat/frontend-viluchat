@@ -46,7 +46,7 @@ const openFolderFiles = computed(() => (openFolder.value ? fileStore.folderFiles
 
 // There is no list endpoint for a whole conversation, so this only covers the messages loaded so far.
 const loadedFiles = computed(() =>
-  (messageStore.findState(props.conversationId)?.messages ?? [])
+  (messageStore.findState(props.conversationId)?.confirmedMessages ?? [])
     .flatMap((message) => message.attachments)
     .reverse(),
 )

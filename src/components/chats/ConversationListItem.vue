@@ -32,7 +32,7 @@ const preview = computed(() => {
       <GroupAvatar
         v-if="conversation.type === 'group'"
         :other-members="conversation.members"
-        :other-member-count="conversation.memberCount - 1"
+        :other-member-count="conversation.activeMemberCount - 1"
       />
       <UserAvatar v-else :name="conversation.name" :online="conversation.members[0]?.online" />
 

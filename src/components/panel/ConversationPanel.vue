@@ -13,11 +13,11 @@ const conversationStore = useConversationStore()
 const messageStore = useMessageStore()
 const panel = useConversationPanel()
 
-const memberCount = computed(() => (props.id ? conversationStore.getById(props.id)?.memberCount : undefined))
+const memberCount = computed(() => (props.id ? conversationStore.getById(props.id)?.activeMemberCount : undefined))
 
 const fileCount = computed(() =>
   props.id
-    ? (messageStore.findState(props.id)?.messages ?? []).reduce((count, message) => count + message.attachments.length, 0)
+    ? (messageStore.findState(props.id)?.confirmedMessages ?? []).reduce((count, message) => count + message.attachments.length, 0)
     : 0,
 )
 

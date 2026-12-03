@@ -10,7 +10,7 @@ const props = defineProps<{ conversationId: string; view: MessageAttachmentView;
 
 const { downloadFailed, downloadWithFreshUrl } = useAttachmentDownload(() => props.conversationId)
 
-const isUploading = computed(() => props.view.progress !== undefined && !props.view.attachment && !props.view.failed)
+const isUploading = computed(() => props.view.uploadedFraction !== undefined && !props.view.confirmedAttachment && !props.view.failed)
 </script>
 
 <template>
@@ -25,22 +25,22 @@ const isUploading = computed(() => props.view.progress !== undefined && !props.v
       <p v-else-if="downloadFailed" class="text-xs text-error" role="alert">Couldn't download. Try again.</p>
       <p v-else class="text-xs text-base-content/50">{{ formatBytes(view.sizeBytes) }}</p>
       <div v-if="isUploading" class="mt-1 h-1 rounded bg-base-content/20">
-        <div class="h-full rounded bg-primary transition-[width]" :style="{ width: `${Math.round((view.progress ?? 0) * 100)}%` }" />
+        <div class="h-full rounded bg-primary transition-[width]" :style="{ width: `${Math.round((view.uploadedFraction ?? 0) * 100)}%` }" />
       </div>
     </div>
 
-    <template v-if="view.attachment">
+    <template v-if="view.confirmedAttachment">
       <a
-        :href="view.src ?? undefined"
+        :href="view.downloadOrPreviewUrl ?? undefined"
         :download="view.fileName"
         class="flex size-7 items-center justify-center rounded-md text-base-content/60 transition-colors hover:bg-hover hover:text-base-content"
         :aria-label="`Download ${view.fileName}`"
         title="Download"
-        @click="downloadWithFreshUrl($event, view.attachment)"
+        @click="downloadWithFreshUrl($event, view.confirmedAttachment)"
       >
         <Download class="size-4" aria-hidden="true" />
       </a>
-      <AttachmentActionsMenu v-if="!hideMenu" :conversation-id="conversationId" :attachment="view.attachment" />
+      <AttachmentActionsMenu v-if="!hideMenu" :conversation-id="conversationId" :attachment="view.confirmedAttachment" />
     </template>
   </div>
 </template>

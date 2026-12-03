@@ -87,7 +87,7 @@ const draft = computed({
 const groupSubtitle = computed(() => {
   const group = conversation.value
   if (group?.type !== 'group') return null
-  const memberCountText = `${group.memberCount} ${group.memberCount === 1 ? 'member' : 'members'}`
+  const memberCountText = `${group.activeMemberCount} ${group.activeMemberCount === 1 ? 'member' : 'members'}`
   if (!conversationStore.detailsById[group.id]) return memberCountText
   const firstNames = group.members.map((member) => member.name.split(' ')[0])
   return `${memberCountText} · ${firstNames.length ? `${firstNames.join(', ')} and you` : 'Just you'}`
@@ -104,7 +104,7 @@ function sendMessage(body: string, files: File[]) {
       <GroupAvatar
         v-if="conversation.type === 'group'"
         :other-members="conversation.members"
-        :other-member-count="conversation.memberCount - 1"
+        :other-member-count="conversation.activeMemberCount - 1"
       />
       <UserAvatar v-else :name="conversation.name" :online="conversation.members[0]?.online" />
       <div class="min-w-0">
@@ -121,7 +121,7 @@ function sendMessage(body: string, files: File[]) {
         >
           <Users class="size-4" aria-hidden="true" />
           Members
-          <span class="rounded-full bg-base-content/20 px-2 text-xs">{{ conversation.memberCount }}</span>
+          <span class="rounded-full bg-base-content/20 px-2 text-xs">{{ conversation.activeMemberCount }}</span>
         </button>
         <button
           type="button"
