@@ -1,0 +1,2 @@
+export const MAX_GROUP_MEMBERS = 15
+export const MAX_INVITED_MEMBERS = MAX_GROUP_MEMBERS - 1

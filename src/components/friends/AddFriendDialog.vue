@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { X } from '@lucide/vue'
 import { useAddFriendDialog } from '@/composables/useAddFriendDialog'
-import * as userApi from '@/services/userService'
+import * as userService from '@/services/userService'
 import { useRelationStore } from '@/stores/relations'
 import type { User } from '@/types/api'
 import { ApiError } from '@/utils/http'
@@ -38,7 +38,7 @@ async function runSearch(q: string) {
   searching.value = true
   searchError.value = null
   try {
-    results.value = await userApi.searchUsers(q, 20, controller.signal)
+    results.value = await userService.searchUsers(q, 20, controller.signal)
     searchedFor.value = q
   } catch (e) {
     const err = ApiError.from(e)

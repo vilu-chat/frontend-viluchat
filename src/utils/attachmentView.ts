@@ -10,8 +10,8 @@ export function viewOfConfirmedFile(attachment: Attachment): MessageAttachmentVi
     sizeBytes: attachment.size_bytes,
     width: attachment.width,
     height: attachment.height,
-    src: attachment.url,
-    attachment,
+    downloadOrPreviewUrl: attachment.url,
+    confirmedAttachment: attachment,
   }
 }
 
@@ -23,8 +23,8 @@ export function viewOfUploadingFile(outgoingFile: OutgoingAttachment): MessageAt
     sizeBytes: outgoingFile.file.size,
     width: outgoingFile.uploaded?.width ?? null,
     height: outgoingFile.uploaded?.height ?? null,
-    src: outgoingFile.previewUrl,
-    progress: outgoingFile.progress,
+    downloadOrPreviewUrl: outgoingFile.previewObjectUrl,
+    uploadedFraction: outgoingFile.uploadedFraction,
     failed: outgoingFile.status === 'failed',
   }
 }

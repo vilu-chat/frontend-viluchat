@@ -1,17 +1,15 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { Check, X } from '@lucide/vue'
+import { X } from '@lucide/vue'
 import { useConversationStore } from '@/stores/conversations'
 import { useRelationStore } from '@/stores/relations'
 import { useNewGroupDialog } from '@/composables/useNewGroupDialog'
 import { ApiError } from '@/utils/http'
-import SearchBar from '@/components/shared/SearchBar.vue'
-import UserAvatar from '@/components/shared/UserAvatar.vue'
+import { MAX_INVITED_MEMBERS } from '@/utils/groupRules'
+import FriendPicker from '@/components/shared/FriendPicker.vue'
 
-// API limits (`GroupCreate`). Members excludes the creator.
 const MAX_GROUP_NAME_LENGTH = 100
-const MAX_MEMBERS = 99
 
 const router = useRouter()
 const conversationStore = useConversationStore()
@@ -26,24 +24,12 @@ const selectedUserIds = ref<Set<string>>(new Set())
 const creating = ref(false)
 const createError = ref<string | null>(null)
 
-const matchingPeople = computed(() => {
-  const query = searchQuery.value.trim().toLowerCase()
-  return relationStore.friendsByName
-    .map((relation) => relation.user)
-    .filter(
-      (person) =>
-        !query ||
-        person.display_name.toLowerCase().includes(query) ||
-        (person.username ?? '').toLowerCase().includes(query),
-    )
-})
-
 const selectedCount = computed(() => selectedUserIds.value.size)
-const tooManyMembers = computed(() => selectedCount.value > MAX_MEMBERS)
+const tooManyMembers = computed(() => selectedCount.value > MAX_INVITED_MEMBERS)
 
 const whyCreateIsDisabled = computed(() => {
   if (tooManyMembers.value) {
-    return `Too many members: ${selectedCount.value}/${MAX_MEMBERS}. Remove ${selectedCount.value - MAX_MEMBERS}.`
+    return `Too many members: ${selectedCount.value}/${MAX_INVITED_MEMBERS}. Remove ${selectedCount.value - MAX_INVITED_MEMBERS}.`
   }
   if (!groupName.value.trim()) return 'Give the group a name.'
   if (selectedCount.value === 0) return 'Pick at least one member.'
@@ -57,12 +43,6 @@ function resetForm() {
   searchQuery.value = ''
   selectedUserIds.value = new Set()
   createError.value = null
-}
-
-function toggleSelected(userId: string) {
-  const next = new Set(selectedUserIds.value)
-  if (!next.delete(userId)) next.add(userId)
-  selectedUserIds.value = next
 }
 
 function preventEscapeWhileCreating(event: Event) {
@@ -146,47 +126,14 @@ onBeforeUnmount(close)
         <div class="flex items-baseline justify-between">
           <span class="text-xs font-semibold tracking-wide text-base-content/50 uppercase">Members</span>
           <span class="text-xs" :class="tooManyMembers ? 'text-error' : 'text-base-content/50'">
-            {{ selectedCount }}/{{ MAX_MEMBERS }} selected
+            {{ selectedCount }}/{{ MAX_INVITED_MEMBERS }} selected
           </span>
         </div>
-        <SearchBar v-model="searchQuery" placeholder="Search friends" />
-
-        <div class="-mx-2 min-h-32 flex-1 overflow-y-auto">
-          <p v-if="!relationStore.loaded && relationStore.loading" class="px-2 py-2 text-sm text-base-content/50">
-            Loading…
-          </p>
-          <p v-else-if="relationStore.error && !relationStore.loaded" class="px-2 py-2 text-sm text-error">
-            Couldn't load your friends.
-            <button type="button" class="link" @click="relationStore.fetchAll">Retry</button>
-          </p>
-          <p v-else-if="!relationStore.friendsByName.length" class="px-2 py-2 text-sm text-base-content/50">
-            You can only create a group with your friends. Add friends in the Friends tab first.
-          </p>
-          <p v-else-if="!matchingPeople.length" class="px-2 py-2 text-sm text-base-content/50">No friends found.</p>
-          <ul v-else>
-            <li v-for="person in matchingPeople" :key="person.id">
-              <button
-                type="button"
-                class="flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left hover:bg-hover-subtle"
-                :aria-pressed="selectedUserIds.has(person.id)"
-                @click="toggleSelected(person.id)"
-              >
-                <UserAvatar :name="person.display_name" />
-                <span class="min-w-0 flex-1">
-                  <span class="block truncate font-semibold">{{ person.display_name }}</span>
-                  <span v-if="person.username" class="block truncate text-sm text-base-content/50">@{{ person.username }}</span>
-                </span>
-                <span
-                  class="flex size-5 shrink-0 items-center justify-center rounded-full border"
-                  :class="selectedUserIds.has(person.id) ? 'border-primary bg-primary text-primary-content' : 'border-base-content/30'"
-                  aria-hidden="true"
-                >
-                  <Check v-if="selectedUserIds.has(person.id)" class="size-3" :stroke-width="3" />
-                </span>
-              </button>
-            </li>
-          </ul>
-        </div>
+        <FriendPicker
+          v-model="selectedUserIds"
+          v-model:search-query="searchQuery"
+          no-friends-message="You can only create a group with your friends. Add friends in the Friends tab first."
+        />
       </div>
 
       <p v-if="createError" class="text-sm text-error">{{ createError }}</p>

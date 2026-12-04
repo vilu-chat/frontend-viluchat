@@ -48,7 +48,7 @@ const rows = computed<Row[]>(() => {
   const currentUserId = users.currentUser?.id ?? ''
 
   const messages: Omit<MessageRow, 'showHeader'>[] = [
-    ...state.messages.map((m) => ({
+    ...state.confirmedMessages.map((m) => ({
       kind: 'message' as const,
       // Keyed by client_msg_id so a pending row turns into its confirmed message in place.
       key: m.client_msg_id || m.id,
@@ -61,7 +61,7 @@ const rows = computed<Row[]>(() => {
       clientMsgId: m.client_msg_id,
       attachments: m.attachments.map(viewOfConfirmedFile),
     })),
-    ...state.outgoing.map((o) => ({
+    ...state.outgoingMessages.map((o) => ({
       kind: 'message' as const,
       key: o.client_msg_id,
       seq: null,
@@ -156,7 +156,7 @@ watch(rows, async (newRows, oldRows) => {
   const olderMessagesAdded = !!oldFirstKey && firstMessageKey(newRows) !== oldFirstKey
   const oldKeys = new Set(oldRows.map((r) => r.key))
   const iJustSentOne = newRows.some(
-    (r) => r.kind === 'message' && (r.status === 'pending' || r.status === 'uploading') && !oldKeys.has(r.key),
+    (r) => r.kind === 'message' && (r.status === 'sending-message' || r.status === 'uploading-files') && !oldKeys.has(r.key),
   )
 
   await nextTick()

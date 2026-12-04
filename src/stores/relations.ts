@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import * as userApi from '@/services/userService'
+import * as userService from '@/services/userService'
 import { useUserStore } from '@/stores/users'
 import type { Relation, RelationDirection, RelationKind } from '@/types/api'
 import { ApiError } from '@/utils/http'
@@ -35,7 +35,7 @@ export const useRelationStore = defineStore('relations', () => {
     const all: Relation[] = []
     let cursor: string | undefined
     do {
-      const page = await userApi.listRelations({ kind, direction, limit: PAGE_SIZE, cursor })
+      const page = await userService.listRelations({ kind, direction, limit: PAGE_SIZE, cursor })
       all.push(...page.items)
       cursor = page.next_cursor ?? undefined
     } while (cursor)
@@ -80,10 +80,9 @@ export const useRelationStore = defineStore('relations', () => {
     outgoing.value = outgoing.value.filter((relation) => relation.other_user_id !== userId)
   }
 
-  /** Throws ApiError. On a 409/404 the lists are reloaded so the screen shows the real state. */
   async function sendRequest(userId: string): Promise<void> {
     try {
-      const relation = await userApi.sendRelationRequest(userId)
+      const relation = await userService.sendRelationRequest(userId)
       cacheProfiles([relation])
       outgoing.value = [relation, ...outgoing.value.filter((relation) => relation.other_user_id !== userId)]
     } catch (e) {
@@ -95,7 +94,7 @@ export const useRelationStore = defineStore('relations', () => {
 
   async function acceptRequest(userId: string): Promise<void> {
     try {
-      const relation = await userApi.acceptRelationRequest(userId)
+      const relation = await userService.acceptRelationRequest(userId)
       cacheProfiles([relation])
       removeFromAllLists(userId)
       contacts.value = [relation, ...contacts.value]
@@ -107,7 +106,7 @@ export const useRelationStore = defineStore('relations', () => {
   }
 
   async function remove(userId: string): Promise<void> {
-    await userApi.removeRelation(userId)
+    await userService.removeRelation(userId)
     removeFromAllLists(userId)
   }
 

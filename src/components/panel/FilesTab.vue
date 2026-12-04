@@ -46,7 +46,7 @@ const openFolderFiles = computed(() => (openFolder.value ? fileStore.folderFiles
 
 // There is no list endpoint for a whole conversation, so this only covers the messages loaded so far.
 const loadedFiles = computed(() =>
-  (messageStore.findState(props.conversationId)?.messages ?? [])
+  (messageStore.findState(props.conversationId)?.confirmedMessages ?? [])
     .flatMap((message) => message.attachments)
     .reverse(),
 )
@@ -197,13 +197,13 @@ const menuItem = 'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-lef
 <template>
   <div class="flex min-h-0 flex-1 flex-col">
     <template v-if="openFolderId === null">
-      <div class="flex items-start gap-2 px-4 pt-2 pb-3">
+      <div class="flex items-center gap-2 pt-2.5 pr-14 pb-3 pl-4">
         <div class="min-w-0 flex-1">
           <h2 class="text-2xl font-bold">Files</h2>
         </div>
         <button
           type="button"
-          class="flex size-9 shrink-0 items-center justify-center rounded-md text-primary transition-colors hover:bg-hover"
+          class="flex size-9 shrink-0 items-center justify-center rounded-md text-base-content transition-colors hover:bg-hover"
           aria-label="New folder"
           title="New folder"
           @click="startCreatingFolder"
@@ -318,7 +318,7 @@ const menuItem = 'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-lef
     </template>
 
     <template v-else>
-      <div class="flex items-center gap-2 px-3 pt-2 pb-3">
+      <div class="flex min-h-9 items-center gap-2 box-content pt-2.5 pr-14 pb-3 pl-3">
         <button
           type="button"
           class="flex size-8 shrink-0 items-center justify-center rounded-full text-base-content/60 hover:bg-hover"

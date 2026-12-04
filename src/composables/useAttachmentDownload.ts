@@ -10,6 +10,18 @@ function startDownload(url: string) {
   link.click()
 }
 
+async function saveAsFile(url: string, fileName: string) {
+  // Image URLs are signed as inline, so linking to them would open the image instead of saving it.
+  const response = await fetch(url, { cache: 'no-store' })
+  if (!response.ok) throw new Error(`Download failed with status ${response.status}`)
+  const objectUrl = URL.createObjectURL(await response.blob())
+  const link = document.createElement('a')
+  link.href = objectUrl
+  link.download = fileName
+  link.click()
+  URL.revokeObjectURL(objectUrl)
+}
+
 /** Click handler for a download link: swaps in a fresh URL first when the old one is about to expire. */
 export function useAttachmentDownload(conversationId: () => string) {
   const fileStore = useFileStore()
@@ -27,5 +39,14 @@ export function useAttachmentDownload(conversationId: () => string) {
     }
   }
 
-  return { downloadFailed, downloadWithFreshUrl }
+  async function downloadImage(attachment: Attachment) {
+    downloadFailed.value = false
+    try {
+      await saveAsFile(await fileStore.downloadUrlOf(conversationId(), attachment), attachment.file_name)
+    } catch {
+      downloadFailed.value = true
+    }
+  }
+
+  return { downloadFailed, downloadWithFreshUrl, downloadImage }
 }

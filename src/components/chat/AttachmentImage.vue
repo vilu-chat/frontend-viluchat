@@ -13,7 +13,7 @@ const MAX_HEIGHT_REM = 20
 const fileStore = useFileStore()
 const urlRefreshAttempted = ref(false)
 
-const isUploading = computed(() => props.view.progress !== undefined && !props.view.attachment)
+const isUploading = computed(() => props.view.uploadedFraction !== undefined && !props.view.confirmedAttachment)
 
 // Reserves the final space before the bytes arrive, so the list doesn't jump.
 const frameStyle = computed(() => {
@@ -26,7 +26,7 @@ const frameStyle = computed(() => {
 })
 
 async function refreshUrlOnce() {
-  const { attachment } = props.view
+  const { confirmedAttachment: attachment } = props.view
   if (!attachment || urlRefreshAttempted.value) return
   urlRefreshAttempted.value = true
   try {
@@ -41,15 +41,15 @@ async function refreshUrlOnce() {
   <div class="group/image relative" :class="frameStyle ? '' : 'max-w-sm'" :style="frameStyle">
     <div class="overflow-hidden rounded-lg bg-base-content/10" :class="frameStyle ? 'absolute inset-0' : ''">
       <component
-        :is="view.attachment ? 'a' : 'div'"
-        :href="view.attachment ? (view.src ?? undefined) : undefined"
+        :is="view.confirmedAttachment ? 'a' : 'div'"
+        :href="view.confirmedAttachment ? (view.downloadOrPreviewUrl ?? undefined) : undefined"
         target="_blank"
         rel="noopener noreferrer"
         class="block h-full w-full"
       >
         <img
-          v-if="view.src"
-          :src="view.src"
+          v-if="view.downloadOrPreviewUrl"
+          :src="view.downloadOrPreviewUrl"
           :alt="view.fileName"
           :width="view.width ?? undefined"
           :height="view.height ?? undefined"
@@ -61,7 +61,7 @@ async function refreshUrlOnce() {
       </component>
 
       <div v-if="isUploading && !view.failed" class="absolute inset-x-0 bottom-0 h-1 bg-base-content/20">
-        <div class="h-full bg-primary transition-[width]" :style="{ width: `${Math.round((view.progress ?? 0) * 100)}%` }" />
+        <div class="h-full bg-primary transition-[width]" :style="{ width: `${Math.round((view.uploadedFraction ?? 0) * 100)}%` }" />
       </div>
       <div v-if="view.failed" class="absolute inset-0 flex items-center justify-center gap-1.5 rounded-lg bg-base-100/70 text-sm text-error">
         <TriangleAlert class="size-4" aria-hidden="true" /> Upload failed
@@ -69,10 +69,10 @@ async function refreshUrlOnce() {
     </div>
 
     <div
-      v-if="view.attachment"
+      v-if="view.confirmedAttachment"
       class="absolute top-1 right-1 rounded-md bg-base-100/80 opacity-0 transition-opacity group-hover/image:opacity-100 focus-within:opacity-100"
     >
-      <AttachmentActionsMenu :conversation-id="conversationId" :attachment="view.attachment" />
+      <AttachmentActionsMenu :conversation-id="conversationId" :attachment="view.confirmedAttachment" offers-download />
     </div>
   </div>
 </template>

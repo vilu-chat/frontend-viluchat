@@ -23,7 +23,7 @@ const emit = defineEmits<{ retry: []; discard: [] }>()
 
 const users = useUserStore()
 const senderName = computed(() => users.displayName(props.senderId))
-const isInFlight = computed(() => props.status === 'pending' || props.status === 'uploading')
+const isInFlight = computed(() => props.status === 'sending-message' || props.status === 'uploading-files')
 const failureText = computed(() => {
   const headline = props.attachments.some((file) => file.failed) ? "Couldn't upload." : "Couldn't send."
   return props.errorMessage ? `${headline} ${props.errorMessage}` : headline

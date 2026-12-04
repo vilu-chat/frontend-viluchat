@@ -1,16 +1,18 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { EllipsisVertical, FolderInput, Trash2 } from '@lucide/vue'
+import { Download, EllipsisVertical, FolderInput, Trash2 } from '@lucide/vue'
 import { useAttachmentActions } from '@/composables/useAttachmentActions'
+import { useAttachmentDownload } from '@/composables/useAttachmentDownload'
 import { useConversationStore } from '@/stores/conversations'
 import { useUserStore } from '@/stores/users'
 import type { Attachment } from '@/types/api'
 
-const props = defineProps<{ conversationId: string; attachment: Attachment }>()
+const props = defineProps<{ conversationId: string; attachment: Attachment; offersDownload?: boolean }>()
 
 const users = useUserStore()
 const conversationStore = useConversationStore()
 const actions = useAttachmentActions()
+const { downloadFailed, downloadImage } = useAttachmentDownload(() => props.conversationId)
 
 const canDelete = computed(
   () =>
@@ -39,6 +41,11 @@ const menuItem =
       <EllipsisVertical class="size-4" aria-hidden="true" />
     </button>
     <ul tabindex="0" class="dropdown-content z-10 mt-1 w-48 rounded-lg border border-border bg-sidebar p-1 shadow-lg">
+      <li v-if="offersDownload">
+        <button type="button" :class="menuItem" @click="closeMenuThen(() => downloadImage(attachment))">
+          <Download class="size-4" aria-hidden="true" /> Download
+        </button>
+      </li>
       <li>
         <button type="button" :class="menuItem" @click="closeMenuThen(() => actions.askToMove(conversationId, attachment))">
           <FolderInput class="size-4" aria-hidden="true" /> Move to folder…
@@ -54,5 +61,8 @@ const menuItem =
         </button>
       </li>
     </ul>
+    <p v-if="downloadFailed" class="absolute right-0 whitespace-nowrap rounded-md bg-sidebar px-2 py-1 text-xs text-error" role="alert">
+      Couldn't download. Try again.
+    </p>
   </div>
 </template>
