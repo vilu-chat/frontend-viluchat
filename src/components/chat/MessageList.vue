@@ -29,6 +29,7 @@ interface MessageRow {
   deletedAt: string | null
   status?: OutgoingMessage['status']
   errorMessage?: string
+  hideRetry?: boolean
   clientMsgId: string
   attachments: MessageAttachmentView[]
   showHeader: boolean
@@ -72,6 +73,7 @@ const rows = computed<Row[]>(() => {
       deletedAt: null,
       status: o.status,
       errorMessage: o.error?.message,
+      hideRetry: o.error?.errorCode === 'recipient_deleted', // it can never succeed
       clientMsgId: o.client_msg_id,
       attachments: o.attachments.map(viewOfUploadingFile),
     })),
@@ -227,6 +229,7 @@ function retryLoading() {
             :show-header="row.showHeader"
             :status="row.status"
             :error-message="row.errorMessage"
+            :hide-retry="row.hideRetry"
             @retry="messageStore.retry(conversationId, row.clientMsgId)"
             @discard="messageStore.discard(conversationId, row.clientMsgId)"
           />

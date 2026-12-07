@@ -2,6 +2,7 @@ import { HttpResponse, http } from 'msw'
 import type { Relation, RelationPage, User, UserLookup, UserMe, UserUpdate } from '@/types/api'
 import { db, findActiveUser, saveDb } from '@/mocks/db'
 import type { MockRelation, MockUser } from '@/mocks/seed'
+import { removeDeletedUserFromGroups } from '@/mocks/handlers/conversations'
 import { badRequest, noContent, notFound, paginateByOffset, validationError } from '@/mocks/handlers/responses'
 import { withLoggedInCaller } from '@/mocks/handlers/withLoggedInCaller'
 
@@ -66,6 +67,7 @@ const ownProfileHandlers = [
     `${USERS_URL}/me`,
     withLoggedInCaller(({ callerId }) => {
       findActiveUser(callerId)!.deleted = true
+      removeDeletedUserFromGroups(callerId)
       saveDb()
       return noContent()
     }),

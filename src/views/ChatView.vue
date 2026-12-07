@@ -11,6 +11,8 @@ import MessageList from '@/components/chat/MessageList.vue'
 
 const props = defineProps<{ id?: string }>()
 
+const RECIPIENT_DELETED_NOTICE = 'This user has deleted their account. You can still read messages and download files.'
+
 const conversationStore = useConversationStore()
 const messageStore = useMessageStore()
 const panel = useConversationPanel()
@@ -24,8 +26,8 @@ watch(
     if (!id) return
     const cachedConversation = conversationStore.getById(id)
     if (cachedConversation) {
-      // Group members can change, so refresh them in the background.
-      if (cachedConversation.type === 'group') conversationStore.fetchConversationWithMembers(id).catch(() => {})
+      // Group members can change and a direct chat's peer can delete their account: refresh in the background.
+      conversationStore.fetchConversationWithMembers(id).catch(() => {})
       return
     }
     fetching.value = true
@@ -142,7 +144,13 @@ function sendMessage(body: string, files: File[]) {
     </header>
 
     <MessageList :key="id" :conversation-id="id" :first-unread-seq="firstUnreadSeq" />
-    <MessageComposer :key="id" v-model="draft" :placeholder="`Message ${conversation.name}`" @send="sendMessage" />
+    <MessageComposer
+      :key="id"
+      v-model="draft"
+      :placeholder="`Message ${conversation.name}`"
+      :disabled-reason="conversation.recipientDeleted ? RECIPIENT_DELETED_NOTICE : null"
+      @send="sendMessage"
+    />
   </div>
 
   <div v-else class="flex flex-1 items-center justify-center text-base-content/50">

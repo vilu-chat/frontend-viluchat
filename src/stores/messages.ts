@@ -170,6 +170,11 @@ export const useMessageStore = defineStore('messages', () => {
     }
   }
 
+  // The peer can delete their account while the chat is open; a refused request is how we find out.
+  function noteIfRecipientDeleted(conversationId: string, error: ApiError | null): void {
+    if (error?.errorCode === 'recipient_deleted') conversations.markRecipientDeleted(conversationId)
+  }
+
   async function deliver(conversationId: string, clientMsgId: string): Promise<Message | null> {
     const findOutgoing = () => getOrCreateState(conversationId).outgoingMessages.find((outgoingMessage) => outgoingMessage.client_msg_id === clientMsgId)
     const outgoing = findOutgoing()
@@ -183,6 +188,7 @@ export const useMessageStore = defineStore('messages', () => {
       if (firstFailedFile) {
         outgoing.status = 'failed'
         outgoing.error = firstFailedFile.error
+        noteIfRecipientDeleted(conversationId, outgoing.error)
         return null
       }
       outgoing.payload = buildPayload(outgoing)
@@ -199,6 +205,7 @@ export const useMessageStore = defineStore('messages', () => {
         current.status = 'failed'
         current.error = ApiError.from(e)
       }
+      noteIfRecipientDeleted(conversationId, ApiError.from(e))
       return null
     }
   }

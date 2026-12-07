@@ -12,8 +12,8 @@ import {
   storedObjects,
   toAttachment,
 } from '@/mocks/files'
-import { findConversationOfMember, findMember } from '@/mocks/handlers/conversations'
-import { errorResponse, forbidden, noContent, notFound, validationError } from '@/mocks/handlers/responses'
+import { findConversationOfMember, findMember, hasDeletedRecipient } from '@/mocks/handlers/conversations'
+import { errorResponse, forbidden, noContent, notFound, recipientDeleted, validationError } from '@/mocks/handlers/responses'
 import { withLoggedInCaller } from '@/mocks/handlers/withLoggedInCaller'
 import { isInlineImage } from '@/utils/attachmentRules'
 
@@ -46,7 +46,9 @@ function validateUploadRequest({ file_name, content_type, size_bytes }: UploadUr
 const uploadUrlHandler = http.post(
   `${CONVERSATIONS_URL}/:conversationId/attachments/upload-url`,
   withLoggedInCaller<ConversationParams>(async ({ params: { conversationId }, request, callerId }) => {
-    if (!findConversationOfMember(conversationId, callerId)) return notFound('Conversation')
+    const conversation = findConversationOfMember(conversationId, callerId)
+    if (!conversation) return notFound('Conversation')
+    if (hasDeletedRecipient(callerId, conversation)) return recipientDeleted()
     const uploadRequest = (await request.json()) as UploadUrlRequest
     const invalid = validateUploadRequest(uploadRequest)
     if (invalid) return invalid

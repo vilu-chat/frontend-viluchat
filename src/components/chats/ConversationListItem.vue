@@ -11,7 +11,7 @@ const preview = computed(() => {
   const { lastMessage, type } = props.conversation
   if (!lastMessage) return 'No messages yet'
   if (lastMessage.fromMe) return `You: ${lastMessage.text}`
-  if (type === 'group') return `${lastMessage.senderName.split(' ')[0]}: ${lastMessage.text}`
+  if (type === 'group') return `${lastMessage.senderName}: ${lastMessage.text}`
   return lastMessage.text
 })
 </script>

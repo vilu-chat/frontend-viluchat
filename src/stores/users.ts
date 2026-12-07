@@ -5,6 +5,7 @@ import type { User, UserMe, UserUpdate } from '@/types/api'
 import { ApiError } from '@/utils/http'
 
 const UNKNOWN_USER = 'Unknown user'
+const DELETED_USER = 'Deleted user'
 
 export const useUserStore = defineStore('users', () => {
   const currentUser = ref<UserMe | null>(null)
@@ -12,7 +13,13 @@ export const useUserStore = defineStore('users', () => {
   const currentUserError = ref<ApiError | null>(null)
 
   const lookupsInFlight = new Map<string, Promise<void>>()
-  const unknownUserIds = new Set<string>()
+  /** Accounts that are gone: reported deleted by the message service, or omitted by a lookup. */
+  const deletedUserIds = ref<Set<string>>(new Set())
+
+  function markDeleted(id: string): void {
+    deletedUserIds.value.add(id)
+    delete byId.value[id]
+  }
 
   function cacheCurrentUser(user: UserMe) {
     currentUser.value = user
@@ -54,7 +61,7 @@ export const useUserStore = defineStore('users', () => {
     const idsToLookUp: string[] = []
 
     for (const id of new Set(ids)) {
-      if (!id || byId.value[id] || unknownUserIds.has(id)) continue
+      if (!id || byId.value[id] || deletedUserIds.value.has(id)) continue
       const inFlightLookup = lookupsInFlight.get(id)
       if (inFlightLookup) lookupsToAwait.add(inFlightLookup)
       else idsToLookUp.push(id)
@@ -66,7 +73,7 @@ export const useUserStore = defineStore('users', () => {
         .then((users) => {
           for (const user of users) byId.value[user.id] = user
           const found = new Set(users.map((u) => u.id))
-          for (const id of idsToLookUp) if (!found.has(id)) unknownUserIds.add(id)
+          for (const id of idsToLookUp) if (!found.has(id)) markDeleted(id)
         })
         .finally(() => {
           for (const id of idsToLookUp) lookupsInFlight.delete(id)
@@ -80,8 +87,15 @@ export const useUserStore = defineStore('users', () => {
 
   function displayName(id: string | null | undefined): string {
     if (!id) return UNKNOWN_USER
+    if (deletedUserIds.value.has(id)) return DELETED_USER
     return byId.value[id]?.display_name ?? UNKNOWN_USER
   }
 
-  return { currentUser, byId, currentUserError, fetchCurrentUser, updateCurrentUser, deleteCurrentUser, ensureUsers, displayName }
+  /** The first name, for tight spaces; the placeholders stay whole ("Deleted user", not "Deleted"). */
+  function shortName(id: string): string {
+    const name = displayName(id)
+    return byId.value[id] ? name.split(' ')[0]! : name
+  }
+
+  return { currentUser, byId, currentUserError, fetchCurrentUser, updateCurrentUser, deleteCurrentUser, ensureUsers, markDeleted, displayName, shortName }
 })

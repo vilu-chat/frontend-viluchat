@@ -63,7 +63,15 @@ async function createGroup() {
     close()
     router.push({ name: 'chats', params: { id: group.id } })
   } catch (e) {
-    createError.value = ApiError.from(e).message || "Couldn't create the group."
+    const error = ApiError.from(e)
+    if (error.errorCode === 'user_deleted') {
+      // The friend list leaves deleted accounts out, so reloading it drops them from the picker.
+      await relationStore.fetchAll()
+      selectedUserIds.value = new Set([...selectedUserIds.value].filter((id) => relationStore.friendIds.has(id)))
+      createError.value = 'Someone you picked has deleted their account and was removed from the list.'
+    } else {
+      createError.value = error.message || "Couldn't create the group."
+    }
   } finally {
     creating.value = false
   }
