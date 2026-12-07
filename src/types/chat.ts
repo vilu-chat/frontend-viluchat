@@ -29,6 +29,7 @@ export interface ConversationListItem {
   lastMessage?: MessagePreview
   unreadCount: number
   activeMemberCount: number
+  recipientDeleted: boolean
 }
 
 export interface OutgoingAttachment {

@@ -17,6 +17,7 @@ const props = defineProps<{
   showHeader: boolean
   status?: OutgoingMessage['status']
   errorMessage?: string
+  hideRetry?: boolean
 }>()
 
 const emit = defineEmits<{ retry: []; discard: [] }>()
@@ -67,7 +68,7 @@ const failureText = computed(() => {
 
       <div v-if="status === 'failed'" class="mt-1 flex gap-3 text-xs text-error">
         <span>{{ failureText }}</span>
-        <button type="button" class="link" @click="emit('retry')">Retry</button>
+        <button v-if="!hideRetry" type="button" class="link" @click="emit('retry')">Retry</button>
         <button type="button" class="link" @click="emit('discard')">Discard</button>
       </div>
     </div>

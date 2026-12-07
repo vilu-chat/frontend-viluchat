@@ -9,7 +9,11 @@ import {
 } from '@/utils/attachmentRules'
 import { formatBytes } from '@/utils/formatBytes'
 
-defineProps<{ placeholder: string }>()
+const props = defineProps<{
+  placeholder: string
+  /** Set to make the composer read-only; shown above it as the explanation. */
+  disabledReason?: string | null
+}>()
 const emit = defineEmits<{ send: [body: string, files: File[]] }>()
 
 const MAX_MESSAGE_LENGTH = 4000
@@ -29,7 +33,9 @@ const selectedFiles = ref<SelectedFile[]>([])
 const fileProblem = ref<string | null>(null)
 const draggingOver = ref(false)
 
-const canSend = computed(() => draft.value.trim().length > 0 || selectedFiles.value.length > 0)
+const canSend = computed(
+  () => !props.disabledReason && (draft.value.trim().length > 0 || selectedFiles.value.length > 0),
+)
 
 function fitTextareaToContent() {
   const el = textarea.value
@@ -43,6 +49,7 @@ function releasePreview(selected: SelectedFile) {
 }
 
 function addFiles(files: File[]) {
+  if (props.disabledReason) return
   const problems: string[] = []
   for (const file of files) {
     if (selectedFiles.value.length >= MAX_ATTACHMENTS_PER_MESSAGE) {
@@ -118,12 +125,15 @@ onBeforeUnmount(() => selectedFiles.value.forEach(releasePreview))
 <template>
   <form
     class="shrink-0 border-t border-border px-4 pt-2 pb-4"
-    :class="draggingOver ? 'bg-primary/10' : ''"
+    :class="draggingOver && !disabledReason ? 'bg-primary/10' : ''"
     @submit.prevent="send"
     @dragover.prevent="draggingOver = true"
     @dragleave.prevent="draggingOver = false"
     @drop.prevent="onDrop"
   >
+    <p v-if="disabledReason" id="composer-disabled-reason" class="mb-2 text-center text-sm text-base-content/60" role="status">
+      {{ disabledReason }}
+    </p>
     <ul v-if="selectedFiles.length" class="mb-2 flex flex-wrap gap-2 pl-14" aria-label="Files to send">
       <li
         v-for="selected in selectedFiles"
@@ -152,9 +162,10 @@ onBeforeUnmount(() => selectedFiles.value.forEach(releasePreview))
       <input ref="fileInput" type="file" multiple class="hidden" @change="onFilesPicked" />
       <button
         type="button"
-        class="flex size-10 shrink-0 items-center justify-center rounded-full bg-hover text-base-content/70 transition-colors hover:bg-hover-strong hover:text-base-content"
+        class="flex size-10 shrink-0 items-center justify-center rounded-full bg-hover text-base-content/70 transition-colors hover:bg-hover-strong hover:text-base-content disabled:pointer-events-none disabled:opacity-40"
         aria-label="Attach file"
         title="Attach file"
+        :disabled="!!disabledReason"
         @click="openFilePicker"
       >
         <Paperclip class="size-4" aria-hidden="true" />
@@ -168,9 +179,11 @@ onBeforeUnmount(() => selectedFiles.value.forEach(releasePreview))
           v-model="draft"
           rows="1"
           :maxlength="MAX_MESSAGE_LENGTH"
-          :placeholder="placeholder"
+          :placeholder="disabledReason ? 'Read-only conversation' : placeholder"
           :aria-label="placeholder"
-          class="max-h-60 flex-1 resize-none bg-transparent text-sm leading-6 outline-none placeholder:text-base-content/40"
+          :aria-describedby="disabledReason ? 'composer-disabled-reason' : undefined"
+          :disabled="!!disabledReason"
+          class="max-h-60 flex-1 resize-none bg-transparent text-sm leading-6 outline-none placeholder:text-base-content/40 disabled:cursor-not-allowed disabled:opacity-50"
           @input="fitTextareaToContent"
           @keydown="sendOnEnter"
         />

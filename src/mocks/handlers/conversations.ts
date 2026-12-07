@@ -15,12 +15,22 @@ import type {
   ReadPosition,
   ReadUpdate,
 } from '@/types/api'
-import { db, findActiveUser, saveDb } from '@/mocks/db'
+import { db, findActiveUser, isDeletedUser, saveDb } from '@/mocks/db'
 import { deriveKind, storedObjects, toMessage, toMessagePreview } from '@/mocks/files'
 import type { MockAttachment, MockConversation, MockMember, MockMessage } from '@/mocks/seed'
 import { isInlineImage } from '@/utils/attachmentRules'
 import { MAX_GROUP_MEMBERS, MAX_INVITED_MEMBERS } from '@/utils/groupRules'
-import { badRequest, conflict, forbidden, noContent, notFound, paginateByOffset, validationError } from '@/mocks/handlers/responses'
+import {
+  badRequest,
+  conflict,
+  forbidden,
+  noContent,
+  notFound,
+  paginateByOffset,
+  recipientDeleted,
+  userDeleted,
+  validationError,
+} from '@/mocks/handlers/responses'
 import { withLoggedInCaller } from '@/mocks/handlers/withLoggedInCaller'
 
 const CONVERSATIONS_URL = '*/api/v1/conversations'
@@ -63,7 +73,30 @@ const newMember = (user_id: string, role: MockMember['role']): MockMember => ({
   last_read_seq: 0,
 })
 
-function toConversation(conversation: MockConversation): Conversation {
+// A direct chat keeps both member rows here, so the peer is still known after their account is deleted.
+const recipientIdSeenBy = (viewerId: string, conversation: MockConversation) =>
+  conversation.type === 'direct' ? (conversation.members.find((member) => member.user_id !== viewerId)?.user_id ?? null) : null
+
+export const hasDeletedRecipient = (viewerId: string, conversation: MockConversation) => {
+  const recipientId = recipientIdSeenBy(viewerId, conversation)
+  return recipientId !== null && isDeletedUser(recipientId)
+}
+
+const activeMembers = (conversation: MockConversation) => conversation.members.filter((member) => !isDeletedUser(member.user_id))
+
+/** What the message service does with `user.deleted`: leave every group, replacing a lone admin. */
+export function removeDeletedUserFromGroups(userId: string): void {
+  for (const conversation of db.conversations) {
+    if (conversation.type !== 'group' || !findMember(conversation, userId)) continue
+    conversation.members = conversation.members.filter((member) => member.user_id !== userId)
+    if (!conversation.members.length) conversation.deleted_at = new Date().toISOString()
+    else if (!conversation.members.some((member) => member.role === 'admin')) {
+      [...conversation.members].sort((a, b) => a.joined_at.localeCompare(b.joined_at))[0]!.role = 'admin'
+    }
+  }
+}
+
+function toConversationSeenBy(viewerId: string, conversation: MockConversation): Conversation {
   return {
     id: conversation.id,
     type: conversation.type,
@@ -72,7 +105,9 @@ function toConversation(conversation: MockConversation): Conversation {
     created_at: conversation.created_at,
     last_seq: lastSeq(conversation.id),
     updated_at: lastActivityAt(conversation),
-    members: conversation.members.map(({ user_id, role, joined_at }) => ({ user_id, role, joined_at })),
+    members: activeMembers(conversation).map(({ user_id, role, joined_at }) => ({ user_id, role, joined_at })),
+    recipient_id: recipientIdSeenBy(viewerId, conversation),
+    recipient_deleted: hasDeletedRecipient(viewerId, conversation),
   }
 }
 
@@ -89,11 +124,13 @@ function toSummarySeenBy(viewerId: string, conversation: MockConversation): Conv
     last_message: messages.length ? toMessagePreview(messages.at(-1)!) : null,
     updated_at: lastActivityAt(conversation),
     last_read_seq: viewerReadSeq,
-    member_count: conversation.members.length,
-    member_preview_ids: conversation.members
+    member_count: activeMembers(conversation).length,
+    member_preview_ids: activeMembers(conversation)
       .map((member) => member.user_id)
       .filter((userId) => userId !== viewerId)
       .slice(0, MEMBER_PREVIEW_COUNT),
+    recipient_id: recipientIdSeenBy(viewerId, conversation),
+    recipient_deleted: hasDeletedRecipient(viewerId, conversation),
   }
 }
 
@@ -122,7 +159,7 @@ function createConversation(fields: Pick<MockConversation, 'type' | 'title' | 'c
   const conversation: MockConversation = { id: crypto.randomUUID(), created_at: new Date().toISOString(), ...fields }
   db.conversations.push(conversation)
   saveDb()
-  return HttpResponse.json(toConversation(conversation), { status: 201 })
+  return HttpResponse.json(toConversationSeenBy(conversation.created_by, conversation), { status: 201 })
 }
 
 const conversationListHandlers = [
@@ -149,6 +186,7 @@ const conversationListHandlers = [
         return validationError('member_ids', `Must contain 1–${MAX_INVITED_MEMBERS} items.`)
       }
       const invitedUserIds = [...new Set(member_ids)].filter((userId) => userId !== callerId)
+      if (invitedUserIds.some(isDeletedUser)) return userDeleted()
       if (!invitedUserIds.every(findActiveUser)) return notFound('Member')
       if (!invitedUserIds.every((userId) => areContacts(callerId, userId))) return forbidden('You can only add your contacts')
 
@@ -165,13 +203,12 @@ const conversationListHandlers = [
     `${CONVERSATIONS_URL}/direct`,
     withLoggedInCaller(async ({ request, callerId }) => {
       const { user_id: otherUserId } = (await request.json()) as DirectCreate
-      if (!findActiveUser(otherUserId)) return notFound('User')
-
       const existingDirect = db.conversations.find(
         (conversation) =>
           conversation.type === 'direct' && findMember(conversation, callerId) && findMember(conversation, otherUserId),
       )
-      if (existingDirect) return HttpResponse.json(toConversation(existingDirect))
+      if (existingDirect) return HttpResponse.json(toConversationSeenBy(callerId, existingDirect))
+      if (!findActiveUser(otherUserId)) return notFound('User')
 
       return createConversation({
         type: 'direct',
@@ -188,7 +225,7 @@ const singleConversationHandlers = [
     `${CONVERSATIONS_URL}/:conversationId`,
     withLoggedInCaller<ConversationParams>(({ params: { conversationId }, callerId }) => {
       const conversation = findConversationOfMember(conversationId, callerId)
-      return conversation ? HttpResponse.json(toConversation(conversation)) : notFound('Conversation')
+      return conversation ? HttpResponse.json(toConversationSeenBy(callerId, conversation)) : notFound('Conversation')
     }),
   ),
 
@@ -237,6 +274,7 @@ const singleConversationHandlers = [
         (message) => message.conversation_id === conversationId && message.client_msg_id === client_msg_id,
       )
       if (alreadySent) return HttpResponse.json(toMessage(alreadySent))
+      if (hasDeletedRecipient(callerId, conversation)) return recipientDeleted()
 
       const fileProblem = checkUploadedFiles(conversationId, callerId, attachments)
       if (fileProblem) return fileProblem
@@ -287,6 +325,7 @@ const singleConversationHandlers = [
       if (!user_ids?.length || user_ids.length > MAX_INVITED_MEMBERS) {
         return validationError('user_ids', `Must contain 1–${MAX_INVITED_MEMBERS} items.`)
       }
+      if (user_ids.some(isDeletedUser)) return userDeleted()
       if (conversation.type !== 'group') return badRequest('Only group conversations support this.')
 
       const newUserIds = [...new Set(user_ids)].filter((userId) => !findMember(conversation, userId))

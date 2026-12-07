@@ -151,6 +151,10 @@ export interface ConversationSummary {
   member_count: number
   /** Up to 4 active members other than the caller, oldest join first (for a direct chat: the peer). */
   member_preview_ids: string[]
+  /** Direct chats only (null for groups): the peer, also after they deleted their account. */
+  recipient_id: string | null
+  /** The peer deleted their account: the chat is read-only. */
+  recipient_deleted: boolean
 }
 
 export interface ConversationPage {
@@ -190,6 +194,9 @@ export interface Conversation {
   created_at: string
   updated_at: string
   members: Member[]
+  /** As in `ConversationSummary`. */
+  recipient_id: string | null
+  recipient_deleted: boolean
 }
 
 /** `POST /api/v1/conversations`: the caller becomes admin. */

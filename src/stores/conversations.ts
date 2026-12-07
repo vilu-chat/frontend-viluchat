@@ -50,7 +50,14 @@ function summaryFromDetails(conversation: ApiConversation, currentUserId: string
       .map((member) => member.user_id)
       .filter((id) => id !== currentUserId)
       .slice(0, MEMBER_PREVIEW_SIZE),
+    recipient_id: conversation.recipient_id,
+    recipient_deleted: conversation.recipient_deleted,
   }
+}
+
+function userIdsIn(conversation: ApiConversation): string[] {
+  const memberIds = conversation.members.map((member) => member.user_id)
+  return conversation.recipient_id ? [...memberIds, conversation.recipient_id] : memberIds
 }
 
 export const useConversationStore = defineStore('conversations', () => {
@@ -67,9 +74,12 @@ export const useConversationStore = defineStore('conversations', () => {
   function toConversationListItem(summary: ConversationSummary): ConversationListItem {
     const currentUserId = users.currentUser?.id
     const detail = detailsById.value[summary.id]
-    const otherMemberIds = detail
-      ? detail.members.map((member) => member.user_id).filter((id) => id !== currentUserId)
-      : summary.member_preview_ids
+    // A deleted peer is no longer a member, so a direct chat is named after its recipient.
+    const otherMemberIds = summary.recipient_id
+      ? [summary.recipient_id]
+      : detail
+        ? detail.members.map((member) => member.user_id).filter((id) => id !== currentUserId)
+        : summary.member_preview_ids
     const members: ConversationMember[] = otherMemberIds.map((id) => ({ id, name: users.displayName(id) }))
 
     const fallbackName = summary.type === 'direct' ? (members[0]?.name ?? 'Direct message') : 'Group'
@@ -84,12 +94,14 @@ export const useConversationStore = defineStore('conversations', () => {
         ? {
             text: previewTextOf(last),
             sentAt: last.created_at,
-            senderName: users.displayName(last.sender_id),
+            senderName: users.shortName(last.sender_id),
             fromMe: last.sender_id === currentUserId,
           }
         : undefined,
       unreadCount: summary.unread_count,
       activeMemberCount: detail ? detail.members.length : summary.member_count,
+      // Either may be the newer one, and a deletion is never undone.
+      recipientDeleted: summary.recipient_deleted || !!detail?.recipient_deleted,
     }
   }
 
@@ -113,10 +125,24 @@ export const useConversationStore = defineStore('conversations', () => {
     }
   }
 
+  function noteDeletedRecipient(conversation: ApiConversation | ConversationSummary): void {
+    if (conversation.recipient_deleted && conversation.recipient_id) users.markDeleted(conversation.recipient_id)
+  }
+
+  function markRecipientDeleted(conversationId: string): void {
+    for (const conversation of [summariesById.value[conversationId], detailsById.value[conversationId]]) {
+      if (!conversation) continue
+      conversation.recipient_deleted = true
+      noteDeletedRecipient(conversation)
+    }
+  }
+
   // Failures are ignored: the list falls back to placeholder names.
   async function loadUsersShownIn(items: ConversationSummary[]): Promise<void> {
     const userIds = new Set<string>()
     for (const summary of items) {
+      noteDeletedRecipient(summary)
+      if (summary.recipient_id) userIds.add(summary.recipient_id)
       if (summary.last_message) userIds.add(summary.last_message.sender_id)
       for (const id of summary.member_preview_ids) userIds.add(id)
     }
@@ -126,6 +152,7 @@ export const useConversationStore = defineStore('conversations', () => {
   async function fetchAndStoreDetails(id: string): Promise<ApiConversation> {
     const conversation = await messageService.getConversation(id)
     detailsById.value[id] = conversation
+    noteDeletedRecipient(conversation)
     return conversation
   }
 
@@ -176,7 +203,7 @@ export const useConversationStore = defineStore('conversations', () => {
 
   async function fetchConversationWithMembers(id: string): Promise<ApiConversation> {
     const conversation = await fetchAndStoreDetails(id)
-    await users.ensureUsers(conversation.members.map((member) => member.user_id)).catch(() => {})
+    await users.ensureUsers(userIdsIn(conversation)).catch(() => {})
     return conversation
   }
 
@@ -275,19 +302,20 @@ export const useConversationStore = defineStore('conversations', () => {
   function storeCreatedConversation(conversation: ApiConversation) {
     detailsById.value[conversation.id] = conversation
     summariesById.value[conversation.id] ??= summaryFromDetails(conversation, users.currentUser?.id)
+    noteDeletedRecipient(conversation)
   }
 
   async function openDirect(userId: string): Promise<ApiConversation> {
     const conversation = await messageService.getOrCreateDirectConversation(userId)
     storeCreatedConversation(conversation)
-    await users.ensureUsers(conversation.members.map((member) => member.user_id)).catch(() => {})
+    await users.ensureUsers(userIdsIn(conversation)).catch(() => {})
     return conversation
   }
 
   async function createGroup(title: string, memberIds: string[]): Promise<ApiConversation> {
     const conversation = await messageService.createGroup({ title, member_ids: memberIds })
     storeCreatedConversation(conversation)
-    await users.ensureUsers(conversation.members.map((member) => member.user_id)).catch(() => {})
+    await users.ensureUsers(userIdsIn(conversation)).catch(() => {})
     return conversation
   }
 
@@ -343,6 +371,7 @@ export const useConversationStore = defineStore('conversations', () => {
     openDirect,
     createGroup,
     markAsRead,
+    markRecipientDeleted,
     applyMessage,
   }
 })

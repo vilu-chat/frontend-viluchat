@@ -12,6 +12,11 @@ export const badRequest = (message: string) => errorResponse(400, 'Bad Request',
 export const unauthorized = () => errorResponse(401, 'Unauthorized', 'Missing or invalid token')
 export const accountDeleted = () => errorResponse(403, 'Forbidden', 'Account deleted', { error_code: 'account_deleted' })
 
+export const recipientDeleted = () =>
+  errorResponse(409, 'Conflict', 'The other user has deleted their account.', { error_code: 'recipient_deleted' })
+export const userDeleted = () =>
+  errorResponse(409, 'Conflict', 'A deleted user cannot be added to a conversation.', { error_code: 'user_deleted' })
+
 export const validationError = (field: string, problem: string) =>
   errorResponse(422, 'Unprocessable Entity', 'Validation error', { errors: { json: { [field]: [problem] } } })
 

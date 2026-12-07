@@ -49,5 +49,6 @@ export function resetDbAndReload(): void {
 Object.assign(window, { __mockReset: resetDbAndReload })
 
 export const findActiveUser = (userId: string) => db.users.find((user) => user.id === userId && !user.deleted)
+export const isDeletedUser = (userId: string) => db.users.some((user) => user.id === userId && user.deleted)
 export const findActiveUserByUsername = (username: string) =>
   db.users.find((user) => user.username === username && !user.deleted)

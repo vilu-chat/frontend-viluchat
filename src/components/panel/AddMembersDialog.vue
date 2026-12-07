@@ -41,7 +41,14 @@ async function addSelected() {
     await conversationStore.addMembers(props.conversationId, idsToAdd.value)
     emit('close')
   } catch (e) {
-    addError.value = ApiError.from(e).message || "Couldn't add to the group."
+    const error = ApiError.from(e)
+    if (error.errorCode === 'user_deleted') {
+      // The friend list leaves deleted accounts out, so reloading it drops them from the picker.
+      await relationStore.fetchAll()
+      addError.value = 'Someone you picked has deleted their account and was removed from the list.'
+    } else {
+      addError.value = error.message || "Couldn't add to the group."
+    }
   } finally {
     adding.value = false
   }
