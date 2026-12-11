@@ -34,7 +34,7 @@ const menuItem =
     <button
       type="button"
       tabindex="0"
-      class="flex size-7 items-center justify-center rounded-md text-base-content/60 transition-colors hover:bg-hover hover:text-base-content"
+      class="flex size-7 items-center justify-center pointer-coarse:size-9 rounded-md text-base-content/60 transition-colors hover:bg-hover hover:text-base-content"
       :aria-label="`Options for ${attachment.file_name}`"
       title="Options"
     >

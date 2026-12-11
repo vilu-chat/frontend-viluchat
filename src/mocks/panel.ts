@@ -6,7 +6,7 @@ const VALID_USERNAME = /^[a-z0-9_.@-]{2,32}$/
 const USERNAME_RULES = '2–32 chars, a-z 0-9 _ . - @ (case is ignored)'
 
 const styles = {
-  container: 'position:fixed;right:12px;bottom:12px;z-index:99999;font:13px system-ui,sans-serif;color:#eee',
+  container: 'position:fixed;right:12px;bottom:84px;z-index:99999;font:13px system-ui,sans-serif;color:#eee',
   toggleButton: 'background:#7c3aed;color:#fff;border:0;border-radius:999px;padding:6px 12px;cursor:pointer;float:right',
   panel: 'background:#222;border:1px solid #555;border-radius:8px;padding:10px;margin-bottom:6px;min-width:230px;max-height:80vh;overflow-y:auto',
   header: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:6px',

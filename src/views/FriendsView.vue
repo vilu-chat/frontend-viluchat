@@ -10,6 +10,7 @@ import { ApiError } from '@/utils/http'
 import AddFriendDialog from '@/components/friends/AddFriendDialog.vue'
 import SearchBar from '@/components/shared/SearchBar.vue'
 import UserAvatar from '@/components/shared/UserAvatar.vue'
+import SidebarOpenButton from '@/components/sidebar/SidebarOpenButton.vue'
 
 type Tab = 'all' | 'pending'
 
@@ -101,9 +102,10 @@ onBeforeUnmount(() => {
 <template>
   <div class="flex min-w-0 flex-1 flex-col bg-chat">
     <!-- Header: title and tabs -->
-    <header class="flex items-center gap-2 border-b border-border px-6 py-3">
-      <Users class="size-5 opacity-70" aria-hidden="true" />
-      <h1 class="mr-3 font-semibold">Friends</h1>
+    <header class="flex min-h-14 flex-wrap items-center gap-2 border-b border-border px-2 py-2 sm:px-6">
+      <SidebarOpenButton />
+      <Users class="size-5 opacity-70 max-sm:hidden" aria-hidden="true" />
+      <h1 class="font-semibold max-sm:sr-only sm:mr-3">Friends</h1>
       <button
         type="button"
         class="rounded-md px-3 py-1 font-semibold transition-colors"
@@ -128,10 +130,10 @@ onBeforeUnmount(() => {
           {{ relations.incoming.length }}
         </span>
       </button>
-      <button type="button" class="ui-btn ui-btn-primary ml-1" @click="addFriendDialog.open">Add Friend</button>
+      <button type="button" class="ui-btn ui-btn-primary ml-auto sm:ml-1" @click="addFriendDialog.open">Add Friend</button>
     </header>
 
-    <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 py-4">
+    <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 py-4 *:mx-auto *:w-full *:max-w-4xl sm:px-6">
       <SearchBar v-model="search" placeholder="Search" />
 
       <p v-if="relations.error && !relations.loaded" class="text-sm text-error">
@@ -155,7 +157,7 @@ onBeforeUnmount(() => {
           <li
             v-for="friend in friends"
             :key="friend.other_user_id"
-            class="group flex items-center gap-3 border-b border-border px-2 py-3 hover:bg-hover-subtle"
+            class="group flex items-center gap-2 sm:gap-3 border-b border-border px-2 py-3 hover:bg-hover-subtle"
           >
             <UserAvatar :name="friend.user.display_name" />
             <div class="min-w-0 flex-1">

@@ -43,3 +43,12 @@
     @apply text-base-content/80 hover:bg-hover hover:text-base-content disabled:hover:bg-transparent;
   }
 }
+
+/* iOS Safari zooms the page when a focused field's text is under 16px. */
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 1rem;
+  }
+}

@@ -35,7 +35,7 @@ async function go(action: typeof login) {
 </script>
 
 <template>
-  <main class="flex min-h-screen items-center justify-center bg-background p-4 text-base-content">
+  <main class="flex min-h-dvh items-center justify-center bg-background p-4 text-base-content">
     <section
       aria-labelledby="login-heading"
       class="w-full max-w-sm rounded-xl border border-border bg-sidebar p-6 shadow-lg"

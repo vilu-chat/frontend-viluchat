@@ -5,6 +5,7 @@ import { useConversationStore } from '@/stores/conversations'
 import { useNewGroupDialog } from '@/composables/useNewGroupDialog'
 import ConversationListItem from '@/components/chats/ConversationListItem.vue'
 import LoadMoreConversations from '@/components/chats/LoadMoreConversations.vue'
+import NewGroupDialog from '@/components/groups/NewGroupDialog.vue'
 
 const store = useConversationStore()
 const newGroupDialog = useNewGroupDialog()
@@ -23,7 +24,7 @@ onMounted(store.loadFirstPageIfNeeded)
       </h2>
       <button
         type="button"
-        class="flex size-6 items-center justify-center rounded-md text-base-content/60 hover:bg-hover hover:text-base-content"
+        class="flex size-6 items-center justify-center pointer-coarse:size-9 rounded-md text-base-content/60 hover:bg-hover hover:text-base-content"
         aria-label="New group"
         title="New group"
         @click="newGroupDialog.open"
@@ -41,5 +42,6 @@ onMounted(store.loadFirstPageIfNeeded)
       </li>
     </ul>
     <LoadMoreConversations />
+    <NewGroupDialog />
   </section>
 </template>

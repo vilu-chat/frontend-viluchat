@@ -70,7 +70,7 @@ async function refreshUrlOnce() {
 
     <div
       v-if="view.confirmedAttachment"
-      class="absolute top-1 right-1 rounded-md bg-base-100/80 opacity-0 transition-opacity group-hover/image:opacity-100 focus-within:opacity-100"
+      class="absolute top-1 right-1 rounded-md bg-base-100/80 transition-opacity pointer-fine:opacity-0 pointer-fine:group-hover/image:opacity-100 pointer-fine:focus-within:opacity-100"
     >
       <AttachmentActionsMenu :conversation-id="conversationId" :attachment="view.confirmedAttachment" offers-download />
     </div>

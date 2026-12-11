@@ -35,7 +35,7 @@ function openDialog(which: 'profile' | 'delete') {
       <button
         type="button"
         tabindex="0"
-        class="flex size-8 items-center justify-center rounded-md text-base-content/60 transition-colors hover:bg-hover hover:text-base-content"
+        class="flex size-8 items-center justify-center pointer-coarse:size-9 rounded-md text-base-content/60 transition-colors hover:bg-hover hover:text-base-content"
         aria-label="Account menu"
         title="Account menu"
       >

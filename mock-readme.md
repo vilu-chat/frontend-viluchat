@@ -50,6 +50,7 @@ The panel lives in `src/mocks/panel.ts`.
 | `?mock=slow` | Adds 2 s latency to every API call (test loading states) |
 | `?mock=500` | Every API call fails with 500 (test error states) |
 | `?mock-reset` | Resets the data to the seed on load |
+| `?mock-crowd` | Resets the data and adds 30 users (20 of them anna's friends) and 5 groups |
 | `?mock-download-ttl=5` | File download links expire after 5 s instead of 10 min (test the URL refresh) |
 
 Uploaded file bytes are kept in memory only, so after a reload their messages stay but the files show a placeholder.

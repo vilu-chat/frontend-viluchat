@@ -4,6 +4,8 @@ import type { ConversationListItem } from '@/types/chat'
 import { formatChatTime } from '@/utils/formatChatTime'
 import GroupAvatar from '@/components/shared/GroupAvatar.vue'
 import UserAvatar from '@/components/shared/UserAvatar.vue'
+import { isPhoneWidth } from '@/composables/useScreenSize'
+import { useSidebar } from '@/composables/useSidebar'
 
 const props = defineProps<{ conversation: ConversationListItem }>()
 
@@ -14,6 +16,14 @@ const preview = computed(() => {
   if (type === 'group') return `${lastMessage.senderName}: ${lastMessage.text}`
   return lastMessage.text
 })
+
+const sidebar = useSidebar()
+
+function openConversation(event: MouseEvent, navigate: (event: MouseEvent) => void) {
+  navigate(event)
+  const handledByRouter = event.defaultPrevented
+  if (handledByRouter && isPhoneWidth.value) sidebar.close()
+}
 </script>
 
 <template>
@@ -27,7 +37,7 @@ const preview = computed(() => {
       :aria-current="isExactActive ? 'page' : undefined"
       class="flex items-center gap-3 rounded-lg px-2 py-2 transition-colors"
       :class="isExactActive ? 'bg-primary text-primary-content [--avatar-ring:var(--color-primary)]' : 'hover:bg-hover-subtle'"
-      @click="navigate"
+      @click="openConversation($event, navigate)"
     >
       <GroupAvatar
         v-if="conversation.type === 'group'"

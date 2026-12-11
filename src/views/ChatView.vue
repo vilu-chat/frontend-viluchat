@@ -8,6 +8,8 @@ import GroupAvatar from '@/components/shared/GroupAvatar.vue'
 import UserAvatar from '@/components/shared/UserAvatar.vue'
 import MessageComposer from '@/components/chat/MessageComposer.vue'
 import MessageList from '@/components/chat/MessageList.vue'
+import SidebarOpenButton from '@/components/sidebar/SidebarOpenButton.vue'
+import FriendsView from '@/views/FriendsView.vue'
 
 const props = defineProps<{ id?: string }>()
 
@@ -106,8 +108,11 @@ function sendMessage(body: string, files: File[]) {
 </script>
 
 <template>
-  <div v-if="id && conversation" class="flex min-h-0 flex-1 flex-col bg-chat">
-    <header class="flex h-14 shrink-0 items-center gap-3 border-b border-border px-4 [--avatar-ring:var(--color-chat)]">
+  <FriendsView v-if="!id" />
+
+  <div v-else-if="conversation" class="flex min-h-0 flex-1 flex-col bg-chat">
+    <header class="flex h-14 shrink-0 items-center gap-2 border-b border-border px-2 [--avatar-ring:var(--color-chat)] sm:gap-3 sm:px-4">
+      <SidebarOpenButton />
       <GroupAvatar
         v-if="conversation.type === 'group'"
         :other-members="conversation.members"
@@ -118,7 +123,7 @@ function sendMessage(body: string, files: File[]) {
         <h1 class="truncate font-semibold leading-tight">{{ conversation.name }}</h1>
         <p v-if="groupSubtitle" class="truncate text-xs text-base-content/50">{{ groupSubtitle }}</p>
       </div>
-      <div class="ml-auto flex shrink-0 items-center gap-2">
+      <div class="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
         <button
           v-if="conversation.type === 'group'"
           type="button"
@@ -153,9 +158,9 @@ function sendMessage(body: string, files: File[]) {
     />
   </div>
 
-  <div v-else class="flex flex-1 items-center justify-center text-base-content/50">
-    <template v-if="!id">Select a conversation</template>
-    <template v-else-if="fetching || conversationStore.loading">Loading…</template>
+  <div v-else class="relative flex flex-1 items-center justify-center text-base-content/50">
+    <SidebarOpenButton class="!absolute top-2 left-2" />
+    <template v-if="fetching || conversationStore.loading">Loading…</template>
     <template v-else>Conversation not found</template>
   </div>
 </template>
