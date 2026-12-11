@@ -62,7 +62,7 @@ onMounted(() => {
 
 <template>
   <dialog ref="dialog" class="modal" aria-labelledby="add-members-title" @close="emit('close')" @cancel="preventEscapeWhileAdding">
-    <form class="modal-box flex max-h-[80vh] flex-col gap-4 bg-sidebar p-5" @submit.prevent="addSelected">
+    <form class="modal-box flex h-[36rem] max-h-[85dvh] flex-col gap-4 bg-sidebar p-5" @submit.prevent="addSelected">
       <div class="flex items-center justify-between">
         <h2 id="add-members-title" class="text-lg font-semibold">Add to group</h2>
         <button

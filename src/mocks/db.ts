@@ -1,8 +1,10 @@
+import { addCrowd } from '@/mocks/crowd'
 import { seedAttachments, seedConversations, seedFolders, seedMessages, seedRelations, seedUsers } from '@/mocks/seed'
 import type { MockAttachment, MockConversation, MockFolder, MockMessage, MockRelation, MockUser } from '@/mocks/seed'
 
 const STORAGE_KEY = 'mock.db.v3'
 const RESET_URL_FLAG = 'mock-reset'
+const CROWD_URL_FLAG = 'mock-crowd'
 
 export interface MockDb {
   users: MockUser[]
@@ -24,8 +26,20 @@ function createSeededDb(): MockDb {
   })
 }
 
+function persist(data: MockDb): void {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
+}
+
+function saveNewCrowdedDb(): MockDb {
+  const crowded = addCrowd(createSeededDb())
+  persist(crowded)
+  return crowded
+}
+
 function loadSavedDbOrSeed(): MockDb {
-  if (new URLSearchParams(window.location.search).has(RESET_URL_FLAG)) localStorage.removeItem(STORAGE_KEY)
+  const urlFlags = new URLSearchParams(window.location.search)
+  if (urlFlags.has(CROWD_URL_FLAG)) return saveNewCrowdedDb()
+  if (urlFlags.has(RESET_URL_FLAG)) localStorage.removeItem(STORAGE_KEY)
   const saved = localStorage.getItem(STORAGE_KEY)
   if (!saved) return createSeededDb()
   try {
@@ -38,7 +52,7 @@ function loadSavedDbOrSeed(): MockDb {
 export const db: MockDb = loadSavedDbOrSeed()
 
 export function saveDb(): void {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(db))
+  persist(db)
 }
 
 export function resetDbAndReload(): void {

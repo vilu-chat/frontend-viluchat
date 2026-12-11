@@ -41,7 +41,7 @@ const addedOn = computed(() =>
     <a
       :href="attachment.url"
       :download="attachment.file_name"
-      class="flex size-7 shrink-0 items-center justify-center rounded-md text-base-content/60 transition-colors hover:bg-hover-strong hover:text-base-content"
+      class="flex size-7 shrink-0 items-center justify-center pointer-coarse:size-9 rounded-md text-base-content/60 transition-colors hover:bg-hover-strong hover:text-base-content"
       :aria-label="`Download ${attachment.file_name}`"
       title="Download"
       @click="downloadWithFreshUrl($event, attachment)"

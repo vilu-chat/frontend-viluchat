@@ -277,7 +277,7 @@ const menuItem = 'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-lef
               <button
                 type="button"
                 tabindex="0"
-                class="flex size-7 items-center justify-center rounded-md text-base-content/60 transition-colors hover:bg-hover hover:text-base-content"
+                class="flex size-7 items-center justify-center pointer-coarse:size-9 rounded-md text-base-content/60 transition-colors hover:bg-hover hover:text-base-content"
                 :aria-label="`Options for ${folder.name}`"
                 title="Options"
               >
@@ -321,7 +321,7 @@ const menuItem = 'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-lef
       <div class="flex min-h-9 items-center gap-2 box-content pt-2.5 pr-14 pb-3 pl-3">
         <button
           type="button"
-          class="flex size-8 shrink-0 items-center justify-center rounded-full text-base-content/60 hover:bg-hover"
+          class="flex size-8 shrink-0 items-center justify-center pointer-coarse:size-9 rounded-full text-base-content/60 hover:bg-hover"
           aria-label="Back to files"
           @click="openFolderId = null"
         >

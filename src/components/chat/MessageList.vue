@@ -187,7 +187,7 @@ function retryLoading() {
 <template>
   <div class="relative flex min-h-0 flex-1 flex-col">
     <div ref="scrollContainer" class="min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]" @scroll.passive="onScroll">
-      <div class="flex min-h-full flex-col justify-end pb-4">
+      <div class="mx-auto flex min-h-full w-full max-w-5xl flex-col justify-end pb-4">
         <div class="px-4 pt-4 text-center text-sm text-base-content/50">
           <div v-if="conversationMessages?.loading">Loading…</div>
           <div v-else-if="conversationMessages?.error" class="text-error">

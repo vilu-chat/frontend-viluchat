@@ -33,7 +33,7 @@ const failureText = computed(() => {
 
 <template>
   <div
-    class="group flex gap-4 px-4 py-0.5 hover:bg-hover-subtle"
+    class="group flex gap-3 px-3 py-0.5 hover:bg-hover-subtle sm:gap-4 sm:px-4"
     :class="showHeader ? 'mt-4' : ''"
   >
     <div class="w-10 shrink-0">
@@ -49,7 +49,7 @@ const failureText = computed(() => {
     </div>
 
     <div class="min-w-0 flex-1">
-      <div v-if="showHeader" class="flex items-baseline gap-2">
+      <div v-if="showHeader" class="flex flex-wrap items-baseline gap-x-2">
         <span class="font-semibold">{{ senderName }}</span>
         <time :datetime="createdAt" class="text-xs text-base-content/50">{{ formatMessageTime(createdAt) }}</time>
       </div>

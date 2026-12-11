@@ -99,69 +99,72 @@ onBeforeUnmount(close)
 </script>
 
 <template>
-  <!-- `close` also fires on Escape, keeping `isOpen` in sync. -->
-  <dialog ref="dialog" class="modal" aria-labelledby="new-group-title" @close="close" @cancel="preventEscapeWhileCreating">
-    <form class="modal-box flex max-h-[80vh] flex-col gap-4 bg-sidebar p-5" @submit.prevent="createGroup">
-      <div class="flex items-center justify-between">
-        <h2 id="new-group-title" class="text-lg font-semibold">New group</h2>
-        <button
-          type="button"
-          class="flex size-8 items-center justify-center rounded-full text-base-content/60 hover:bg-hover"
-          aria-label="Close"
-          :disabled="creating"
-          @click="close"
-        >
-          <X class="size-4" aria-hidden="true" />
-        </button>
-      </div>
-
-      <label class="flex flex-col gap-1.5">
-        <span class="flex justify-between text-xs font-semibold tracking-wide text-base-content/50 uppercase">
-          Group name
-          <span class="font-normal normal-case">{{ groupName.length }}/{{ MAX_GROUP_NAME_LENGTH }}</span>
-        </span>
-        <input
-          v-model="groupName"
-          type="text"
-          required
-          :maxlength="MAX_GROUP_NAME_LENGTH"
-          placeholder="e.g. Project Team"
-          class="input w-full rounded-lg border-base-content/10 bg-background shadow-none focus:border-base-content/20 focus:outline-none focus-within:outline-none"
-        />
-      </label>
-
-      <div class="flex min-h-0 flex-1 flex-col gap-2">
-        <div class="flex items-baseline justify-between">
-          <span class="text-xs font-semibold tracking-wide text-base-content/50 uppercase">Members</span>
-          <span class="text-xs" :class="tooManyMembers ? 'text-error' : 'text-base-content/50'">
-            {{ selectedCount }}/{{ MAX_INVITED_MEMBERS }} selected
-          </span>
+  <!-- Teleported so it still shows if the sidebar holding it is closed. -->
+  <Teleport to="body">
+      <!-- `close` also fires on Escape, keeping `isOpen` in sync. -->
+    <dialog ref="dialog" class="modal" aria-labelledby="new-group-title" @close="close" @cancel="preventEscapeWhileCreating">
+      <form class="modal-box flex h-[36rem] max-h-[85dvh] flex-col gap-4 bg-sidebar p-5" @submit.prevent="createGroup">
+        <div class="flex items-center justify-between">
+          <h2 id="new-group-title" class="text-lg font-semibold">New group</h2>
+          <button
+            type="button"
+            class="flex size-8 items-center justify-center rounded-full text-base-content/60 hover:bg-hover"
+            aria-label="Close"
+            :disabled="creating"
+            @click="close"
+          >
+            <X class="size-4" aria-hidden="true" />
+          </button>
         </div>
-        <FriendPicker
-          v-model="selectedUserIds"
-          v-model:search-query="searchQuery"
-          no-friends-message="You can only create a group with your friends. Add friends in the Friends tab first."
-        />
-      </div>
 
-      <p v-if="createError" class="text-sm text-error">{{ createError }}</p>
-      <p
-        v-else-if="whyCreateIsDisabled && !creating"
-        class="text-sm"
-        :class="tooManyMembers ? 'text-error' : 'text-base-content/50'"
-      >
-        {{ whyCreateIsDisabled }}
-      </p>
+        <label class="flex flex-col gap-1.5">
+          <span class="flex justify-between text-xs font-semibold tracking-wide text-base-content/50 uppercase">
+            Group name
+            <span class="font-normal normal-case">{{ groupName.length }}/{{ MAX_GROUP_NAME_LENGTH }}</span>
+          </span>
+          <input
+            v-model="groupName"
+            type="text"
+            required
+            :maxlength="MAX_GROUP_NAME_LENGTH"
+            placeholder="e.g. Project Team"
+            class="input w-full rounded-lg border-base-content/10 bg-background shadow-none focus:border-base-content/20 focus:outline-none focus-within:outline-none"
+          />
+        </label>
 
-      <div class="flex justify-end gap-2">
-        <button type="button" class="ui-btn ui-btn-ghost" :disabled="creating" @click="close">Cancel</button>
-        <button type="submit" class="ui-btn ui-btn-primary" :disabled="!canCreate">
-          {{ creating ? 'Creating…' : 'Create group' }}
-        </button>
-      </div>
-    </form>
-    <form method="dialog" class="modal-backdrop">
-      <button type="submit" aria-label="Close" :disabled="creating">close</button>
-    </form>
-  </dialog>
+        <div class="flex min-h-0 flex-1 flex-col gap-2">
+          <div class="flex items-baseline justify-between">
+            <span class="text-xs font-semibold tracking-wide text-base-content/50 uppercase">Members</span>
+            <span class="text-xs" :class="tooManyMembers ? 'text-error' : 'text-base-content/50'">
+              {{ selectedCount }}/{{ MAX_INVITED_MEMBERS }} selected
+            </span>
+          </div>
+          <FriendPicker
+            v-model="selectedUserIds"
+            v-model:search-query="searchQuery"
+            no-friends-message="You can only create a group with your friends. Add friends in the Friends tab first."
+          />
+        </div>
+
+        <p v-if="createError" class="text-sm text-error">{{ createError }}</p>
+        <p
+          v-else-if="whyCreateIsDisabled && !creating"
+          class="text-sm"
+          :class="tooManyMembers ? 'text-error' : 'text-base-content/50'"
+        >
+          {{ whyCreateIsDisabled }}
+        </p>
+
+        <div class="flex justify-end gap-2">
+          <button type="button" class="ui-btn ui-btn-ghost" :disabled="creating" @click="close">Cancel</button>
+          <button type="submit" class="ui-btn ui-btn-primary" :disabled="!canCreate">
+            {{ creating ? 'Creating…' : 'Create group' }}
+          </button>
+        </div>
+      </form>
+      <form method="dialog" class="modal-backdrop">
+        <button type="submit" aria-label="Close" :disabled="creating">close</button>
+      </form>
+    </dialog>
+  </Teleport>
 </template>

@@ -33,7 +33,7 @@ const isUploading = computed(() => props.view.uploadedFraction !== undefined && 
       <a
         :href="view.downloadOrPreviewUrl ?? undefined"
         :download="view.fileName"
-        class="flex size-7 items-center justify-center rounded-md text-base-content/60 transition-colors hover:bg-hover hover:text-base-content"
+        class="flex size-7 items-center justify-center pointer-coarse:size-9 rounded-md text-base-content/60 transition-colors hover:bg-hover hover:text-base-content"
         :aria-label="`Download ${view.fileName}`"
         title="Download"
         @click="downloadWithFreshUrl($event, view.confirmedAttachment)"

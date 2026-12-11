@@ -79,7 +79,7 @@ const rowClass = (selected: boolean) =>
 
 <template>
   <dialog ref="dialog" class="modal" aria-labelledby="move-to-folder-title" @close="emit('close')">
-    <div class="modal-box flex max-h-[80vh] flex-col gap-3 bg-sidebar p-5">
+    <div class="modal-box flex max-h-[80dvh] flex-col gap-3 bg-sidebar p-5">
       <h2 id="move-to-folder-title" class="text-lg font-semibold">Move to folder</h2>
       <p class="truncate text-sm text-base-content/60">{{ target?.attachment.file_name }}</p>
 

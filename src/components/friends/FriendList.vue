@@ -28,7 +28,7 @@ const accept = (id: string) => run(id, () => relations.acceptRequest(id))
 const remove = (id: string) => run(id, () => relations.remove(id))
 
 const iconButton =
-  'flex size-7 shrink-0 items-center justify-center rounded-full text-base-content/60 hover:bg-hover hover:text-base-content disabled:opacity-40'
+  'flex size-7 shrink-0 items-center justify-center pointer-coarse:size-9 rounded-full text-base-content/60 hover:bg-hover hover:text-base-content disabled:opacity-40'
 
 onMounted(relations.fetchAll)
 </script>
@@ -80,7 +80,7 @@ onMounted(relations.fetchAll)
         </h2>
         <button
           type="button"
-          class="flex size-6 items-center justify-center rounded-md text-base-content/60 hover:bg-hover hover:text-base-content"
+          class="flex size-6 items-center justify-center pointer-coarse:size-9 rounded-md text-base-content/60 hover:bg-hover hover:text-base-content"
           aria-label="Add friend"
           title="Add friend"
           @click="addFriendDialog.open"

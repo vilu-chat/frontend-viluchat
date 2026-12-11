@@ -46,11 +46,11 @@ export const router = createRouter({
           path: 'groups',
           name: 'groups',
           components: {
-            default: () => import('@/views/GroupsView.vue'),
+            default: () => import('@/views/FriendsView.vue'),
             sidebar: () => import('@/components/groups/GroupList.vue'),
           },
         },
-        { path: 'alerts', name: 'alerts', component: () => import('@/views/AlertsView.vue') },
+        { path: 'alerts', name: 'alerts', component: () => import('@/views/FriendsView.vue') },
       ],
     },
   ],
