@@ -14,13 +14,14 @@ interface Tab {
   label: string
   icon: Component
   badge?: number
+  showsPageOnPhone?: boolean
 }
 
 const tabs = computed<Tab[]>(() => [
   { to: { name: 'chats' }, label: 'Chats', icon: MessageCircle },
-  { to: { name: 'friends' }, label: 'Friends', icon: User, badge: relations.incoming.length },
+  { to: { name: 'friends' }, label: 'Friends', icon: User, badge: relations.incoming.length, showsPageOnPhone: true },
   { to: { name: 'groups' }, label: 'Groups', icon: Users },
-  { to: { name: 'alerts' }, label: 'Alerts', icon: Bell, badge: props.alertCount },
+  { to: { name: 'alerts' }, label: 'Alerts', icon: Bell, badge: props.alertCount, showsPageOnPhone: true },
 ])
 </script>
 

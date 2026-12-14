@@ -42,7 +42,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="h-dvh overflow-hidden bg-sidebar pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] text-base-content">
+  <div class="h-full overflow-hidden text-base-content" :data-safe-area-bg="sidebarCoversContent ? 'sidebar' : 'chat'">
     <div class="relative flex h-full overflow-hidden bg-background">
       <aside
         v-show="sidebar.isOpen.value"
