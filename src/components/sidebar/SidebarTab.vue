@@ -1,20 +1,27 @@
 <script setup lang="ts">
 import type { Component } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
+import { isPhoneWidth } from '@/composables/useScreenSize'
 import { useSidebar } from '@/composables/useSidebar'
 import { isPlainLeftClick } from '@/utils/isPlainLeftClick'
 
-defineProps<{
+const props = defineProps<{
   to: RouteLocationRaw
   label: string
   icon: Component
   badge?: number
+  /** On a phone the sidebar covers the page, so these tabs close it to show their own page. */
+  showsPageOnPhone?: boolean
 }>()
 
 const sidebar = useSidebar()
 
 function closeSidebarIfActive(event: MouseEvent, isActive: boolean, navigate: (event: MouseEvent) => void) {
-  if (!isActive || !isPlainLeftClick(event)) return navigate(event)
+  if (!isActive || !isPlainLeftClick(event)) {
+    navigate(event)
+    if (props.showsPageOnPhone && isPhoneWidth.value && event.defaultPrevented) sidebar.close()
+    return
+  }
   event.preventDefault()
   sidebar.close()
 }

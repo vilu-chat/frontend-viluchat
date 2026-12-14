@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import { useOnlineStatus } from '@/composables/useOnlineStatus'
 import { login, register } from '@/lib/auth'
 import type { LogoutReason } from '@/types/auth'
 
 const route = useRoute()
+const isOnline = useOnlineStatus()
 
 const redirecting = ref(false)
 const loginError = ref<string | null>(null)
@@ -35,7 +37,7 @@ async function go(action: typeof login) {
 </script>
 
 <template>
-  <main class="flex min-h-dvh items-center justify-center bg-background p-4 text-base-content">
+  <main class="flex min-h-full items-center justify-center bg-background p-4 text-base-content">
     <section
       aria-labelledby="login-heading"
       class="w-full max-w-sm rounded-xl border border-border bg-sidebar p-6 shadow-lg"
@@ -50,18 +52,20 @@ async function go(action: typeof login) {
         {{ loginError }}
       </p>
 
+      <p v-if="!isOnline" class="mt-4 text-sm text-base-content/60">You need to be online to log in.</p>
+
       <div class="mt-6 flex flex-col gap-2">
         <button
           type="button"
           class="ui-btn ui-btn-primary w-full"
-          :disabled="redirecting"
+          :disabled="redirecting || !isOnline"
           :aria-busy="redirecting"
           @click="go(login)"
         >
           <span v-if="redirecting" class="loading loading-sm loading-spinner" aria-hidden="true" />
           Log in
         </button>
-        <button type="button" class="ui-btn ui-btn-ghost w-full bg-hover" :disabled="redirecting" @click="go(register)">
+        <button type="button" class="ui-btn ui-btn-ghost w-full bg-hover" :disabled="redirecting || !isOnline" @click="go(register)">
           Create account
         </button>
       </div>

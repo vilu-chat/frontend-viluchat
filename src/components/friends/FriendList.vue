@@ -1,12 +1,16 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { Check, UserPlus, X } from '@lucide/vue'
 import { useAddFriendDialog } from '@/composables/useAddFriendDialog'
+import { useConversationStore } from '@/stores/conversations'
 import { useRelationStore } from '@/stores/relations'
 import { ApiError } from '@/utils/http'
 import FriendRow from '@/components/friends/FriendRow.vue'
 
+const router = useRouter()
 const relations = useRelationStore()
+const conversations = useConversationStore()
 const addFriendDialog = useAddFriendDialog()
 
 const busyId = ref<string | null>(null)
@@ -26,6 +30,11 @@ async function run(userId: string, action: () => Promise<unknown>) {
 
 const accept = (id: string) => run(id, () => relations.acceptRequest(id))
 const remove = (id: string) => run(id, () => relations.remove(id))
+const openChatWith = (id: string) =>
+  run(id, async () => {
+    const conversation = await conversations.openDirect(id)
+    router.push({ name: 'chats', params: { id: conversation.id } })
+  })
 
 const iconButton =
   'flex size-7 shrink-0 items-center justify-center pointer-coarse:size-9 rounded-full text-base-content/60 hover:bg-hover hover:text-base-content disabled:opacity-40'
@@ -92,8 +101,16 @@ onMounted(relations.fetchAll)
         No friends yet. Use + to add one.
       </p>
       <ul>
-        <li v-for="friend in relations.friendsByName" :key="friend.other_user_id" class="rounded-lg px-2 py-2 hover:bg-hover-subtle">
-          <FriendRow :user="friend.user" />
+        <li v-for="friend in relations.friendsByName" :key="friend.other_user_id">
+          <button
+            type="button"
+            class="w-full rounded-lg px-2 py-2 text-left hover:bg-hover-subtle disabled:opacity-60"
+            :disabled="busyId === friend.other_user_id"
+            :aria-label="`Message ${friend.user.display_name}`"
+            @click="openChatWith(friend.other_user_id)"
+          >
+            <FriendRow :user="friend.user" />
+          </button>
         </li>
       </ul>
     </section>
