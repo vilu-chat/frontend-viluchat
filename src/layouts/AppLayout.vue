@@ -38,8 +38,9 @@ watch(
 )
 
 onMounted(async () => {
-  await users.fetchCurrentUser()
-  relations.fetchAll()
+  const currentUserLoaded = users.fetchCurrentUser()
+  relations.loadIfNeeded()
+  await currentUserLoaded
   // The layout only exists while logged in. Without a configured gateway this does nothing.
   startRealtime({
     openConversationId: () => (route.name === 'chats' ? (route.params.id as string | undefined) : undefined),
