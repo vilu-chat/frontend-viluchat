@@ -89,6 +89,11 @@ export const useMessageStore = defineStore('messages', () => {
     users.ensureUsers(incoming.map((message) => message.sender_id)).catch(() => {})
   }
 
+  /** A message pushed by the server. Safe to call twice and for our own messages: merged by `id` and `client_msg_id`. */
+  function receive(message: Message): void {
+    mergeMessages(message.conversation_id, [message])
+  }
+
   async function runWithLoadingState(conversationId: string, fn: (state: ConversationMessages) => Promise<void>) {
     const state = getOrCreateState(conversationId)
     if (state.loading) return
@@ -279,6 +284,7 @@ export const useMessageStore = defineStore('messages', () => {
     loadLatest,
     loadOlder,
     loadMissedMessages,
+    receive,
     send,
     retry,
     discard,

@@ -57,3 +57,8 @@ export function setupAuth(): void {
     if (error.status === 401 || (error.status === 403 && error.errorCode === 'account_deleted')) logout()
   })
 }
+
+/** The mock never refreshes tokens, so nothing ever calls back. */
+export function onTokenRefreshed(_callback: () => void): () => void {
+  return () => {}
+}

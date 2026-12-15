@@ -8,6 +8,13 @@ const MIN_VALIDITY_SECONDS = 30
 
 let keycloak: Keycloak | null = null
 const session = ref<AuthSession | null>(null)
+const tokenRefreshListeners = new Set<() => void>()
+
+/** Calls `callback` every time Keycloak has issued a new access token. Returns a function that unsubscribes. */
+export function onTokenRefreshed(callback: () => void): () => void {
+  tokenRefreshListeners.add(callback)
+  return () => tokenRefreshListeners.delete(callback)
+}
 
 /** The logged-in user, reactive and read-only. */
 export const currentSession = readonly(session)
@@ -38,7 +45,10 @@ export async function initAuth(): Promise<void> {
   keycloak = new Keycloak({ url, realm, clientId })
 
   keycloak.onAuthSuccess = syncSession
-  keycloak.onAuthRefreshSuccess = syncSession
+  keycloak.onAuthRefreshSuccess = () => {
+    syncSession()
+    for (const listener of tokenRefreshListeners) listener()
+  }
   keycloak.onAuthLogout = syncSession
   keycloak.onTokenExpired = () => {
     void keycloak?.updateToken(MIN_VALIDITY_SECONDS).catch(() => {})
