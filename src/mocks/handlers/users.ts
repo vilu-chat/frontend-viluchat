@@ -56,6 +56,9 @@ const ownProfileHandlers = [
       if (displayNameLength !== undefined && (displayNameLength < 1 || displayNameLength > DISPLAY_NAME_MAX_LENGTH)) {
         return validationError('display_name', `Length must be 1–${DISPLAY_NAME_MAX_LENGTH}.`)
       }
+      if (changes.display_name !== undefined && changes.display_name.trim().split(/\s+/).length < 2) {
+        return validationError('display_name', 'Enter a first and last name.')
+      }
       const caller = findActiveUser(callerId)!
       Object.assign(caller, changes)
       saveDb()
