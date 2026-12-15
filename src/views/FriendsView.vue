@@ -88,7 +88,7 @@ function onPointerDown(event: PointerEvent) {
 }
 
 onMounted(() => {
-  relations.fetchAll()
+  relations.loadIfNeeded()
   document.addEventListener('keydown', onKeydown)
   document.addEventListener('pointerdown', onPointerDown)
 })

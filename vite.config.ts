@@ -34,6 +34,16 @@ const progressiveWebApp = (mode: string) =>
 
 export default defineConfig(({ mode }) => ({
   plugins: [vue(), tailwindcss(), progressiveWebApp(mode)],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: (id) => {
+          if (id.includes('node_modules/keycloak-js')) return 'keycloak'
+          if (/node_modules\/(@?vue|pinia|vue-router)/.test(id)) return 'vue-vendor'
+        },
+      },
+    },
+  },
   resolve: {
     alias: [
       ...(mode === 'mock' ? [replaceRealAuthWithMockAuth] : []),
