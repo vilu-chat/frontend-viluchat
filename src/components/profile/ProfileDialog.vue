@@ -37,7 +37,14 @@ const changedFields = computed<UserUpdate>(() => {
 })
 
 const hasChanges = computed(() => Object.keys(changedFields.value).length > 0)
-const canSave = computed(() => !!displayName.value.trim() && hasChanges.value && !saving.value)
+const displayNameNeedsFirstAndLastName = computed(() => {
+  const newDisplayName = changedFields.value.display_name
+  return newDisplayName !== undefined && newDisplayName.split(/\s+/).length < 2
+})
+
+const canSave = computed(
+  () => !!displayName.value.trim() && !displayNameNeedsFirstAndLastName.value && hasChanges.value && !saving.value,
+)
 
 function fillFormFromProfile() {
   displayName.value = users.currentUser?.display_name ?? ''
@@ -129,6 +136,9 @@ watch(
             :maxlength="MAX_DISPLAY_NAME_LENGTH"
             class="input w-full rounded-lg border-base-content/10 bg-background shadow-none focus:border-base-content/20 focus:outline-none focus-within:outline-none"
           />
+          <span v-if="displayNameNeedsFirstAndLastName && displayName.trim()" class="text-xs text-error">
+            Enter your first and last name.
+          </span>
         </label>
 
         <label class="flex flex-col gap-1.5">
