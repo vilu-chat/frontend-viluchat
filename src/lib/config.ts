@@ -9,8 +9,9 @@ export interface AppConfig {
     users: string
     messages: string
   }
-  wsUrl: string
-  vapidPublicKey: string
+  /** Full `ws://` or `wss://` URL of the gateway. Empty turns realtime off and the app works without it. */
+  wsUrl?: string
+  vapidPublicKey?: string
 }
 
 let config: AppConfig | null = null
@@ -38,6 +39,7 @@ export async function loadConfig(): Promise<AppConfig> {
     ...raw,
     keycloak: { ...raw.keycloak, url: stripTrailingSlashes(raw.keycloak.url) },
     api: { users: stripTrailingSlashes(raw.api.users), messages: stripTrailingSlashes(raw.api.messages) },
+    wsUrl: raw.wsUrl?.trim() ?? '',
   }
   return config
 }

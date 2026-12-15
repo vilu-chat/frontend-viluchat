@@ -338,6 +338,12 @@ export const useConversationStore = defineStore('conversations', () => {
     }
   }
 
+  /** The user is no longer in this conversation (removed by an admin, or it was deleted). */
+  function drop(id: string): void {
+    delete summariesById.value[id]
+    delete detailsById.value[id]
+  }
+
   function applyMessage(message: Message): void {
     const summary = summariesById.value[message.conversation_id]
     if (!summary || message.seq < summary.last_seq) return
@@ -372,6 +378,7 @@ export const useConversationStore = defineStore('conversations', () => {
     createGroup,
     markAsRead,
     markRecipientDeleted,
+    drop,
     applyMessage,
   }
 })

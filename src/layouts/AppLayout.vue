@@ -1,17 +1,19 @@
 <script setup lang="ts">
-import { computed, onMounted, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, onMounted, onUnmounted, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import AttachmentActionDialogs from '@/components/chat/AttachmentActionDialogs.vue'
 import AppSidebar from '@/components/sidebar/AppSidebar.vue'
 import { useConversationPanel } from '@/composables/useConversationPanel'
 import { isNarrowerThanDesktop, isPhoneWidth } from '@/composables/useScreenSize'
 import { useSidebar } from '@/composables/useSidebar'
+import { startRealtime, stopRealtime } from '@/lib/realtime'
 import { useRelationStore } from '@/stores/relations'
 import { useUserStore } from '@/stores/users'
 
 const users = useUserStore()
 const relations = useRelationStore()
 const route = useRoute()
+const router = useRouter()
 const { activeTab, close: closePanel } = useConversationPanel()
 const panelIsVisible = computed(() => !!activeTab.value && !!route.params.id)
 const sidebar = useSidebar()
@@ -38,7 +40,14 @@ watch(
 onMounted(async () => {
   await users.fetchCurrentUser()
   relations.fetchAll()
+  // The layout only exists while logged in. Without a configured gateway this does nothing.
+  startRealtime({
+    openConversationId: () => (route.name === 'chats' ? (route.params.id as string | undefined) : undefined),
+    leftConversation: () => void router.replace({ name: 'chats' }),
+  })
 })
+
+onUnmounted(stopRealtime)
 </script>
 
 <template>
