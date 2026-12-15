@@ -34,7 +34,7 @@ function createButton(label: string, style: string, onClick: () => void) {
 
 function switchToUser(userId: string | null): void {
   setLoggedInUserId(userId)
-  window.location.assign(userId ? '/' : '/login')
+  window.location.assign('/')
 }
 
 function usernameFromInputs(usernameInput: string, displayNameInput: string): string {
