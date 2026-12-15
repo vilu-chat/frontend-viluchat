@@ -25,8 +25,8 @@ async function deleteAccount() {
   deleteError.value = null
   try {
     await users.deleteCurrentUser()
-    // Full page load to /login, which also drops all cached data.
-    logout('account_deleted')
+    // A full page load, which also drops all cached data.
+    logout()
   } catch (e) {
     deleteError.value = ApiError.from(e).message || "Couldn't delete your account."
     deleting.value = false

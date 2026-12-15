@@ -1,7 +1,7 @@
 import Keycloak from 'keycloak-js'
 import { readonly, ref } from 'vue'
 import { getConfig } from '@/lib/config'
-import type { AuthSession, LogoutReason } from '@/types/auth'
+import type { AuthSession } from '@/types/auth'
 import { onApiError, setAuthTokenProvider, setTokenRefresher } from '@/utils/http'
 
 const MIN_VALIDITY_SECONDS = 30
@@ -61,14 +61,9 @@ export async function login(redirectPath = '/'): Promise<void> {
   await requireKeycloak().login({ redirectUri: `${window.location.origin}${redirectPath}` })
 }
 
-export async function register(redirectPath = '/'): Promise<void> {
-  await requireKeycloak().register({ redirectUri: `${window.location.origin}${redirectPath}` })
-}
-
-export function logout(reason?: LogoutReason): void {
+export function logout(): void {
   session.value = null
-  const query = reason ? `?reason=${reason}` : ''
-  void requireKeycloak().logout({ redirectUri: `${window.location.origin}/login${query}` })
+  void requireKeycloak().logout({ redirectUri: `${window.location.origin}/` })
 }
 
 async function forceTokenRefresh(): Promise<string | null> {
@@ -105,7 +100,6 @@ export function setupAuth(): void {
   onApiError((error) => {
     if (!isLoggedIn()) return
     // Still 401 after the retry: the session is no good anymore.
-    if (error.status === 401) logout('expired')
-    else if (error.status === 403 && error.errorCode === 'account_deleted') logout('account_deleted')
+    if (error.status === 401 || (error.status === 403 && error.errorCode === 'account_deleted')) logout()
   })
 }

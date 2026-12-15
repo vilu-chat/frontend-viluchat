@@ -23,8 +23,8 @@ Add `?as=<user>` to any URL to be logged in as that user right away. It also swi
 http://localhost:5173/?as=bob
 ```
 
-Seeded users: `anna`, `bob`, `cecilia`, `david`. Any user created in the mock database works too. The **Log in** button logs in as `anna` (or the `?as=` user if the param is in the URL).
-Logging out clears the choice.
+Seeded users: `anna`, `bob`, `cecilia`, `david`. Any user created in the mock database works too. Opening the app while logged out logs in as `anna` (or the `?as=` user if the param is in the URL).
+Logging out clears the choice, so it logs you in as `anna` again.
 
 Seed data (`src/mocks/seed.ts`): anna is a contact of bob and cecilia, david has a pending request to anna,
 and there is one direct chat (anna and bob) and one group ("Project Vilu").
@@ -107,4 +107,4 @@ Otherwise mock mode hides bugs that only show up against the real backend.
 - **Nothing is mocked / real requests fail:** make sure you started with `dev:mock` (not `dev`) and that
   `public/mockServiceWorker.js` exists. Regenerate it with `npx msw init public/ --save`.
 - **Stale or odd data:** open a page with `?mock-reset`.
-- **Stuck on the login page:** check the console for MSW warnings; `localStorage` key `mock.userId` holds the logged-in user.
+- **Not logged in as the user you expect:** check the console for MSW warnings; `localStorage` key `mock.userId` holds the logged-in user.

@@ -2,7 +2,7 @@ import { readonly, ref } from 'vue'
 import { findActiveUser, findActiveUserByUsername } from '@/mocks/db'
 import { SEED_USER_IDS, getLoggedInUserId, setLoggedInUserId } from '@/mocks/session'
 import { onApiError, setAuthTokenProvider, setTokenRefresher } from '@/utils/http'
-import type { AuthSession, LogoutReason } from '@/types/auth'
+import type { AuthSession } from '@/types/auth'
 
 const DEFAULT_LOGIN_USER_ID = SEED_USER_IDS.anna
 
@@ -37,14 +37,10 @@ export async function login(redirectPath = '/'): Promise<void> {
   window.location.assign(redirectPath)
 }
 
-export async function register(redirectPath = '/'): Promise<void> {
-  return login(redirectPath)
-}
-
-export function logout(reason?: LogoutReason): void {
+export function logout(): void {
   session.value = null
   setLoggedInUserId(null)
-  window.location.assign(`/login${reason ? `?reason=${reason}` : ''}`)
+  window.location.assign('/')
 }
 
 export async function getToken(): Promise<string | null> {
@@ -58,7 +54,6 @@ export function setupAuth(): void {
   setTokenRefresher(noTokenRefreshInMockMode)
   onApiError((error) => {
     if (!isLoggedIn()) return
-    if (error.status === 401) logout('expired')
-    else if (error.status === 403 && error.errorCode === 'account_deleted') logout('account_deleted')
+    if (error.status === 401 || (error.status === 403 && error.errorCode === 'account_deleted')) logout()
   })
 }
