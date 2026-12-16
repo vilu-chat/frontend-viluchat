@@ -87,7 +87,7 @@ export const useUserStore = defineStore('users', () => {
 
   function displayName(id: string | null | undefined): string {
     if (!id) return UNKNOWN_USER
-    if (deletedUserIds.value.has(id)) return DELETED_USER
+    if (deletedUserIds.value.has(id)) return `${DELETED_USER}@${id.slice(-4)}`
     return byId.value[id]?.display_name ?? UNKNOWN_USER
   }
 
