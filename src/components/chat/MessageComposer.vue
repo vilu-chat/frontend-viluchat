@@ -131,7 +131,7 @@ onBeforeUnmount(() => selectedFiles.value.forEach(releasePreview))
     @dragleave.prevent="draggingOver = false"
     @drop.prevent="onDrop"
   >
-    <div class="mx-auto w-full max-w-5xl">
+    <div class="w-full">
       <p v-if="disabledReason" id="composer-disabled-reason" class="mb-2 text-center text-sm text-base-content/60" role="status">
         {{ disabledReason }}
       </p>
