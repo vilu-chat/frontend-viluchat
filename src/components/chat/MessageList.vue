@@ -187,7 +187,7 @@ function retryLoading() {
 <template>
   <div class="relative flex min-h-0 flex-1 flex-col">
     <div ref="scrollContainer" class="min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]" @scroll.passive="onScroll">
-      <div class="mx-auto flex min-h-full w-full max-w-5xl flex-col justify-end pb-4">
+      <div class="flex min-h-full w-full flex-col justify-end pb-4">
         <div class="px-4 pt-4 text-center text-sm text-base-content/50">
           <div v-if="conversationMessages?.loading">Loading…</div>
           <div v-else-if="conversationMessages?.error" class="text-error">
@@ -211,8 +211,8 @@ function retryLoading() {
             role="separator"
             aria-label="New messages"
           >
-            <span class="h-px flex-1 bg-error" />
-            <span class="rounded bg-error px-1.5 py-px text-[10px] font-bold text-error-content uppercase">
+            <span class="h-px flex-1 bg-red-800" />
+            <span class="rounded bg-red-800 px-1.5 py-px text-[10px] font-bold text-red-100 uppercase">
               New messages
             </span>
           </div>
